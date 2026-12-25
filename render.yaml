@@ -1,0 +1,18 @@
+# Render Blueprint for Settled. Connect this repo in Render and choose
+# New > Blueprint. Render asks for DATABASE_URL (from Neon) when you apply it.
+# Add APP_ORIGIN under Environment after the first deploy; see the README.
+services:
+  - type: web
+    name: settled
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run db:migrate:prod && npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: NODE_VERSION
+        value: 24.22.1

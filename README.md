@@ -2,7 +2,20 @@
 
 Settled is a mobile-first web app for splitting group costs in Indian rupees and settling them fairly. The web app uses React, Vite, and TypeScript. The API uses Node.js, Express, and TypeScript. Data is stored in PostgreSQL.
 
-**Current status:** Step 6 (mobile and desktop layout, empty/loading/error states, accessibility checks) is ready. Deployment steps and README screenshots come next.
+**Current status:** Version 1 is ready. It has all six build steps: accounts, groups and invite links, expenses with equal, exact, and percentage splits, settle-up suggestions, recorded payments, and payment history. The app is not deployed to a public URL yet. Follow [Deploy with Render and Neon](#deploy-with-render-and-neon-hosted-postgresql) to put it online with your own free accounts.
+
+## Screenshots
+
+These screenshots show the group page on a desktop, the group page on a phone, and the groups list. They use demo data.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/desktop-group.png" alt="Desktop group page with balances, add expense form, expenses, settle up, payments, invite links, and members" width="720"></td>
+    <td><img src="docs/screenshots/mobile-group.png" alt="Phone group page with the group name, balances, and the start of the add expense form" width="260"></td>
+  </tr>
+</table>
+
+![Groups page with the list of groups](docs/screenshots/groups.png)
 
 ## Requirements
 
@@ -78,6 +91,106 @@ Local setup:
 Hosted deployment: set `TRUST_PROXY` to the hosting provider's proxy address or range. If the provider uses changing proxy addresses and the app listens on a private port, use the hop count instead. Keep the API port private. Do not set it to a value that trusts every address. The deployment section below gives the value for the recommended host.
 
 Note for the shared workspace preview: the preview proxy reaches Vite from one internal address and does not pass the browser address. Preview visitors therefore share one rate-limit bucket. Local runs and the final hosted deployment use the real client IP.
+
+## Deploy with Render and Neon (hosted PostgreSQL)
+
+These steps put the app on the public internet for free. One Node.js web service on [Render](https://render.com) serves both the API and the built web app. The database is a free hosted PostgreSQL database from [Neon](https://neon.com). You need a GitHub account, a Render account, and a Neon account. The free plans do not need a credit card.
+
+> The app is not deployed to a public URL yet. These steps and `render.yaml` are ready. Use your own accounts to run them. The production commands were tested locally: `npm run build`, `npm run db:migrate:prod`, and `npm run start` with `NODE_ENV=production`.
+
+### 1. Put the code on GitHub
+
+Render deploys from a Git repository. Create an empty repository on GitHub, then push this project:
+
+```bash
+git remote add origin https://github.com/YOUR-NAME/settled.git
+git push -u origin HEAD
+```
+
+Do not commit `server/.env`. `.gitignore` ignores it. Keep all secrets in the host dashboards, not in files.
+
+### 2. Create the hosted PostgreSQL database (Neon)
+
+1. Sign in at <https://console.neon.tech> or create a free account.
+2. Click **New Project**. Name it `settled`. Choose the region closest to the Render region you will pick in step 3 (for example Singapore for both).
+3. When the project opens, click **Connect** and copy the **Connection string**. It starts with `postgresql://` and includes `?sslmode=require`. Keep this string secret: it contains the database password.
+4. The free Neon plan is enough for a small group app. It scales to zero when idle and starts again on the next request.
+
+### 3. Create the web service (Render)
+
+Option A: use the Blueprint in this repo (fewer fields).
+
+1. In the [Render Dashboard](https://dashboard.render.com), click **New > Blueprint**.
+2. Connect your GitHub account and select the `settled` repository.
+3. Render reads `render.yaml`. When it asks for `DATABASE_URL`, paste the Neon connection string.
+4. Click **Apply**. Render creates the free web service and starts the first deploy.
+
+Option B: create the service by hand.
+
+1. Click **New > Web Service** and connect the repository.
+2. Fill in these fields:
+
+   | Field | Value |
+   | --- | --- |
+   | Language / Runtime | Node |
+   | Name | `settled` |
+   | Region | same region as your Neon project |
+   | Branch | your main branch |
+   | Root Directory | leave empty |
+   | Build Command | `npm ci --include=dev && npm run build` |
+   | Start Command | `npm run db:migrate:prod && npm run start` |
+   | Instance Type | Free |
+   | Health Check Path | `/api/health` |
+
+3. Open **Environment** and add the variables in the table below. `DATABASE_URL` is required. `APP_ORIGIN` and `TRUST_PROXY` are strongly recommended.
+4. Click **Deploy Web Service**.
+
+Environment variables:
+
+| Name | Value | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | Neon connection string, for example `postgresql://user:password@host/dbname?sslmode=require` | Required. Secret. The app uses SSL for hosted databases. |
+| `APP_ORIGIN` | `https://<your-service>.onrender.com` | Public web address. Separate more origins with commas. Add your custom domain here too if you use one. |
+| `TRUST_PROXY` | `1` | Render has one reverse proxy in front of the app, and the app port is not public. One hop lets rate limits read the real visitor IP. Do not use `true` or a wide range. |
+| `NODE_ENV` | `production` | Render sets this at runtime. It turns on the `Secure` cookie flag. Do not change it. |
+| `PORT` | set by Render (default `10000`) | Do not set it. The app listens on this port on `0.0.0.0`. |
+| `NODE_VERSION` | `24.22.1` (optional) | Render's current default. Any Node version from 22.12 to 24 works. `render.yaml` sets this value. |
+
+If you use the Blueprint, `APP_ORIGIN` is not in `render.yaml` because the URL is known only after the service exists. After the first deploy, copy your service URL from the Render dashboard and add `APP_ORIGIN` under **Environment**, then save and deploy. Sign-in works without it on Render because Render keeps the `Host` header.
+
+What the start command does: `npm run db:migrate:prod` runs the compiled migration runner (`server/dist/db/migrate.js`), then `npm run start` starts the server. The migration runner is safe to run on every boot. It records each migration in `schema_migrations`, skips applied ones, and uses a database lock. The first deploy logs `Applied 0001_initial_schema`, then `Settled server listening on http://localhost:10000 (production)`.
+
+### 4. Check the live app
+
+1. Open `https://<your-service>.onrender.com/api/health`. You should see `{"status":"ok","database":"ok"}`. This checks the database connection too.
+2. Open `https://<your-service>.onrender.com`, create an account, create a group, add an expense, and record a payment.
+3. In the browser developer tools, open **Application → Cookies**. The cookie `settled_session` must have `HttpOnly`, `Secure`, and `SameSite=Lax`.
+4. If the deploy fails:
+   - **`DATABASE_URL is not set`**: add the variable under **Environment** and deploy again.
+   - **`password authentication failed` or a certificate error**: copy the Neon connection string again. Keep `?sslmode=require`.
+   - **`403 invalid_origin` on sign-up or sign-in**: set `APP_ORIGIN` to the exact URL in the address bar, starting with `https://` and with no trailing slash, then deploy again.
+   - **Health check fails**: open the Render logs. Check that the Neon project is awake and the database name in `DATABASE_URL` is correct.
+
+### 5. Deploy updates
+
+Push a new commit to the connected branch. Render builds and starts the app again. The start command applies any new migrations. Never change a migration that was already applied. Add a new migration file instead.
+
+### Free plan notes
+
+- Render Free web services spin down after 15 minutes without traffic. The next request takes about one minute to wake the app. Free services get 750 instance hours per month.
+- Neon Free has no time limit. It has small storage and compute limits and scales to zero after a few idle minutes.
+- Free Render Postgres databases expire after 30 days. That is why these steps use Neon for the database.
+- Paid plans remove the spin-down and time limits. Check the provider pages for current limits.
+
+### Other hosting providers
+
+Any host that runs Node.js 22.12 to 24 and gives you a PostgreSQL connection string works:
+
+- Build command: `npm ci --include=dev && npm run build`
+- Start command: `npm run db:migrate:prod && npm run start`
+- If the host has a release or pre-deploy step, run `npm run db:migrate:prod` there instead.
+- Set `DATABASE_URL`, `APP_ORIGIN`, and `TRUST_PROXY` the same way. Use the host's docs for `TRUST_PROXY`: a hop count of `1` when the app port is private behind one proxy, or the proxy IP address or range when it is fixed. Keep the app port private. Never trust every address.
+- Set `NODE_ENV=production`. Leave `PORT` to the host if the host sets one.
 
 ## Check Step 6
 
@@ -270,6 +383,8 @@ client/                         React + Vite web app
   src/components/               App header, group cards, expenses panel
   src/pages/                    Sign-up, login, groups, group, join screens
   src/money.ts                  Rupee text to paise and back, integer maths only
+docs/screenshots/               Screenshots used in this README
+render.yaml                     Render Blueprint for deployment
 server/                         Express API
   migrations/                   SQL migrations, applied in filename order
   src/app.ts                    Express app, health route, JSON fallbacks
@@ -309,4 +424,4 @@ server/                         Express API
 - [x] Step 3: expenses (add, edit, delete, date, payer, participants), equal split, balances in ₹, transaction for expense and splits, split tests
 - [x] Step 4: exact and percentage splits, split tests
 - [x] Step 5: settle-up list and recorded payments, payment history, settlement tests
-- [ ] Step 6: responsive and state polish, deployment with hosted PostgreSQL, README with screenshots
+- [x] Step 6: responsive and state polish, deployment setup with hosted PostgreSQL, README with screenshots

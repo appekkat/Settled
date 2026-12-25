@@ -301,3 +301,47 @@ export async function fetchBalances(groupId: string): Promise<MemberBalance[]> {
   );
   return data.balances;
 }
+
+export interface Transfer {
+  fromUserId: string;
+  toUserId: string;
+  amountPaise: number;
+}
+
+export interface Payment {
+  id: string;
+  groupId: string;
+  fromUserId: string;
+  toUserId: string;
+  amountPaise: number;
+  recordedBy: string;
+  createdAt: string;
+}
+
+export interface PaymentInput {
+  fromUserId: string;
+  toUserId: string;
+  amountPaise: number;
+}
+
+export async function fetchSettleUp(groupId: string): Promise<Transfer[]> {
+  const data = await apiRequest<{ transfers: Transfer[] }>(
+    `/api/groups/${encodeURIComponent(groupId)}/settle-up`,
+  );
+  return data.transfers;
+}
+
+export async function fetchPayments(groupId: string): Promise<Payment[]> {
+  const data = await apiRequest<{ payments: Payment[] }>(
+    `/api/groups/${encodeURIComponent(groupId)}/payments`,
+  );
+  return data.payments;
+}
+
+export async function recordPayment(groupId: string, input: PaymentInput): Promise<Payment> {
+  const data = await apiRequest<{ payment: Payment }>(
+    `/api/groups/${encodeURIComponent(groupId)}/payments`,
+    { method: 'POST', body: input },
+  );
+  return data.payment;
+}

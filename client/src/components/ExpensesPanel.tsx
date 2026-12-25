@@ -5,12 +5,17 @@ import {
   deleteExpense,
   fetchBalances,
   fetchExpenses,
+  fetchPayments,
+  fetchSettleUp,
+  recordPayment,
   updateExpense,
   type Expense,
   type ExpenseInput,
   type GroupDetails,
   type MemberBalance,
+  type Payment,
   type SplitMethod,
+  type Transfer,
   type User,
 } from '../api';
 import {
@@ -52,11 +57,33 @@ function splitLabel(method: Expense['splitMethod']): string {
   return 'Equal split';
 }
 
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelProps) {
   const [status, setStatus] = useState<LedgerStatus>('loading');
   const [loadError, setLoadError] = useState('');
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balances, setBalances] = useState<MemberBalance[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+
+  const [paymentFrom, setPaymentFrom] = useState(user.id);
+  const [paymentTo, setPaymentTo] = useState(
+    () => group.members.find((member) => member.id !== user.id)?.id ?? user.id,
+  );
+  const [paymentAmountText, setPaymentAmountText] = useState('');
+  const [paymentError, setPaymentError] = useState('');
+  const [recordingPayment, setRecordingPayment] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [description, setDescription] = useState('');
@@ -80,12 +107,16 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
       if (showLoading) setStatus('loading');
       setLoadError('');
       try {
-        const [expenseList, balanceList] = await Promise.all([
+        const [expenseList, balanceList, transferList, paymentList] = await Promise.all([
           fetchExpenses(group.id),
           fetchBalances(group.id),
+          fetchSettleUp(group.id),
+          fetchPayments(group.id),
         ]);
         setExpenses(expenseList);
         setBalances(balanceList);
+        setTransfers(transferList);
+        setPayments(paymentList);
         setStatus('ready');
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -301,8 +332,68 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
     }
   }
 
+  function defaultPaymentTo(fromId: string): string {
+    return group.members.find((member) => member.id !== fromId)?.id ?? fromId;
+  }
+
+  function prefillPayment(transfer: Transfer) {
+    setPaymentFrom(transfer.fromUserId);
+    setPaymentTo(transfer.toUserId);
+    setPaymentAmountText(paiseToRupeeInput(transfer.amountPaise));
+    setPaymentError('');
+    document.getElementById('payments-title')?.scrollIntoView({ block: 'start' });
+  }
+
+  async function handleRecordPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (recordingPayment) return;
+    setPaymentError('');
+
+    const amountPaise = parseRupeesToPaise(paymentAmountText);
+    if (!paymentFrom || !paymentTo) {
+      setPaymentError('Choose who paid and who received the money.');
+      return;
+    }
+    if (paymentFrom === paymentTo) {
+      setPaymentError('Choose two different people.');
+      return;
+    }
+    if (amountPaise === null) {
+      setPaymentError('Enter an amount like 1250 or 1250.50, up to ₹1,00,00,000.');
+      return;
+    }
+
+    setRecordingPayment(true);
+    try {
+      await recordPayment(group.id, {
+        fromUserId: paymentFrom,
+        toUserId: paymentTo,
+        amountPaise,
+      });
+      setPaymentAmountText('');
+      await loadLedger(false);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.status === 401) {
+          onSessionExpired();
+          return;
+        }
+        if (error.status === 400 && error.fields) {
+          setPaymentError(Object.values(error.fields)[0] ?? error.message);
+        } else {
+          setPaymentError(error.message);
+        }
+      } else {
+        setPaymentError('Something went wrong. Try again.');
+      }
+    } finally {
+      setRecordingPayment(false);
+    }
+  }
+
   const hasExpenses = expenses.length > 0;
   const allSettled = hasExpenses && balances.every((balance) => balance.netPaise === 0);
+  const hasTwoMembers = group.members.length >= 2;
   const checkedMembers = group.members.filter((member) => participantIds.includes(member.id));
 
   const amountPreview = parseRupeesToPaise(amountText);
@@ -693,6 +784,155 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
               ))}
             </ul>
           </>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="settle-up-title">
+        <h2 id="settle-up-title" className="card-heading">
+          Settle up
+        </h2>
+        {status === 'loading' && (
+          <div className="status status-checking" role="status">
+            <span className="status-dot" aria-hidden="true" />
+            <span>Loading the settle-up list…</span>
+          </div>
+        )}
+        {status === 'error' && (
+          <p className="card-text empty-note">Could not load the settle-up list. Use Try again above.</p>
+        )}
+        {status === 'ready' && (
+          <>
+            <p className="card-text">
+              These payments clear all balances with the fewest payments.
+            </p>
+            {transfers.length === 0 ? (
+              <p className="card-text empty-note">All settled up.</p>
+            ) : (
+              <ul className="settle-list">
+                {transfers.map((transfer, index) => (
+                  <li
+                    key={`${transfer.fromUserId}-${transfer.toUserId}-${index}`}
+                    className="settle-row"
+                  >
+                    <span className="settle-text">
+                      <strong>{memberName(transfer.fromUserId)}</strong> pays{' '}
+                      <strong>{memberName(transfer.toUserId)}</strong>
+                    </span>
+                    <span className="settle-amount">{formatPaise(transfer.amountPaise)}</span>
+                    <button
+                      type="button"
+                      className="button-secondary button-small"
+                      onClick={() => prefillPayment(transfer)}
+                      disabled={!hasTwoMembers || recordingPayment || saving}
+                    >
+                      Use this payment
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="payments-title">
+        <h2 id="payments-title" className="card-heading">
+          Payments
+        </h2>
+        <p className="card-text">
+          Record money sent between members. Recorded payments change the balances. Payments
+          stay in history if expenses change later.
+        </p>
+        {status === 'loading' && (
+          <div className="status status-checking" role="status">
+            <span className="status-dot" aria-hidden="true" />
+            <span>Loading payments…</span>
+          </div>
+        )}
+        {status !== 'loading' && !hasTwoMembers && (
+          <p className="card-text empty-note">Add another member before you record a payment.</p>
+        )}
+        {status !== 'loading' && hasTwoMembers && (
+          <form className="form payment-form" onSubmit={handleRecordPayment} noValidate>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="payment-from">From</label>
+                <select
+                  id="payment-from"
+                  value={paymentFrom}
+                  onChange={(event) => {
+                    const nextFrom = event.target.value;
+                    setPaymentFrom(nextFrom);
+                    if (paymentTo === nextFrom) setPaymentTo(defaultPaymentTo(nextFrom));
+                  }}
+                >
+                  {group.members.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name}
+                      {member.id === user.id ? ' (you)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="payment-to">To</label>
+                <select
+                  id="payment-to"
+                  value={paymentTo}
+                  onChange={(event) => setPaymentTo(event.target.value)}
+                >
+                  {group.members.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name}
+                      {member.id === user.id ? ' (you)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="payment-amount">Amount (₹)</label>
+              <input
+                id="payment-amount"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="1250.50"
+                value={paymentAmountText}
+                onChange={(event) => setPaymentAmountText(event.target.value)}
+              />
+            </div>
+            {paymentError && (
+              <p className="form-error" role="alert">
+                {paymentError}
+              </p>
+            )}
+            <button type="submit" className="button-primary" disabled={recordingPayment}>
+              {recordingPayment ? 'Recording payment…' : 'Record payment'}
+            </button>
+          </form>
+        )}
+
+        <h3 className="subheading">Payment history</h3>
+        {status === 'ready' && payments.length === 0 && (
+          <p className="card-text empty-note">No payments recorded yet.</p>
+        )}
+        {status === 'ready' && payments.length > 0 && (
+          <ul className="payment-list">
+            {payments.map((payment) => (
+              <li key={payment.id} className="payment-row">
+                <span className="payment-line">
+                  {memberName(payment.fromUserId)} paid {memberName(payment.toUserId)}{' '}
+                  {formatPaise(payment.amountPaise)}
+                </span>
+                <span className="payment-meta">
+                  Recorded by {memberName(payment.recordedBy)}
+                  {payment.recordedBy === user.id ? ' (you)' : ''} ·{' '}
+                  {formatDateTime(payment.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </>

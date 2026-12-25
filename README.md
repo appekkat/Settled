@@ -2,7 +2,7 @@
 
 Settled is a mobile-first web app for splitting group costs in Indian rupees and settling them fairly. The web app uses React, Vite, and TypeScript. The API uses Node.js, Express, and TypeScript. Data is stored in PostgreSQL.
 
-**Current status:** Step 4 (expenses, equal, exact, and percentage splits, balances) is ready. Steps 5 and 6 are next. Screenshots will be added to this README in the final step.
+**Current status:** Step 5 (expenses with all split methods, balances, settle-up list, recorded payments) is ready. Step 6 (polish, deployment, screenshots) is next.
 
 ## Requirements
 
@@ -79,11 +79,34 @@ Hosted deployment (Step 6): set `TRUST_PROXY` to the hosting provider's proxy ad
 
 Note for the shared workspace preview: the preview proxy reaches Vite from one internal address and does not pass the browser address. Preview visitors therefore share one rate-limit bucket. Local runs and the final hosted deployment use the real client IP.
 
+## Check Step 5
+
+Step 5 adds a simplified settle-up list, recorded payments, and payment history. Balances now include payments: `net = paid - owed + payments sent - payments received`.
+
+- `npm test` runs 88 server tests in total. Step 5 adds:
+  - 5 settle-up tests: no transfers when all balances are zero; largest debtor pays largest creditor; several people settled in a few payments; ties by join order; every balance clears with at most one payment fewer than the number of people.
+  - 8 payment tests: sign-in required; empty settle-up list; recording payments updates balances and shortens the settle-up list; payments stay when expenses change later; any amount between two members allowed; input checks save nothing; non-members get 404 and cannot record; Origin check on recording a payment.
+- With `npm run dev` running, open a group with expenses and at least two members:
+  1. The **Settle up** card lists who pays whom to clear all balances with the fewest payments. For three people who each owe ₹30 to Asha, it shows **Ben pays Asha ₹30.00** and **Chitra pays Asha ₹30.00**.
+  2. Click **Use this payment** on a suggestion. The **Payments** form fills with that payer, receiver, and amount. Click **Record payment**. The balances update, the settle-up list gets shorter, and the payment appears under **Payment history**.
+  3. Record the next suggested payment. When all balances are zero, **Balances** shows **Settled** for everyone and **Settle up** says **"All settled up."**
+  4. You can also record any other payment between two different members by choosing **From**, **To**, and an amount. The amount must be more than zero. A payment from a person to themself is rejected.
+  5. Record a payment, then edit or delete an expense. The payment stays in history and in the balances. The settle-up list recalculates.
+  6. A signed-in person who is not in the group gets `404` with code `group_not_found` for the settle-up list, the payment history, and recording a payment.
+
+Settle-up and payment rules:
+
+- The settle-up list is made on read from the current balances. Each round matches the largest debtor (most negative balance) with the largest creditor (most positive balance) and moves the smaller of the two amounts. It repeats until every balance is zero. Ties go to the first person in join order, then user id.
+- Any member can record a payment between any two different group members. Any amount from 1 paise to ₹1,00,00,000 is allowed. The session user is saved as `recordedBy`.
+- Recorded payments are stored in the `settlements` table and stay even if expenses change later.
+- Payment history is newest first. Each row shows who paid, who received, the amount, who recorded it, and when.
+- API routes: `GET /api/groups/:groupId/settle-up`, `GET/POST /api/groups/:groupId/payments`. A missing session gets `401`. Non-members get `404` with code `group_not_found`. Bad payment input gets `400` with code `validation_error` and field messages.
+
 ## Check Step 4
 
 Step 4 adds two more split methods to the expense form: exact amounts and percentages. The API accepts them through `splitMethod` and `splits`.
 
-- `npm test` runs 75 server tests in total. Step 4 adds:
+- `npm test` runs 88 server tests in total. Step 4 adds:
   - 5 expense tests: exact split whose shares add up to the total; bad exact splits rejected; percentage split where leftover paise go to the largest remainder; bad percentages rejected; changing the split method while editing.
   - 6 split tests: exact shares kept in join order; percentage floors with leftover paise to the largest remainder (ties by join order); shares always add up to the total for many amounts and percentages; bad percentages rejected.
 - With `npm run dev` running, open a group and try the **Split method** box:
@@ -99,7 +122,7 @@ Split rules:
 
 ## Check Step 3
 
-- `npm test` runs 75 server tests in total. Step 3 adds:
+- `npm test` runs 88 server tests in total. Step 3 adds:
   - 11 expense tests from Step 3: add, edit, and delete an expense; date field; payer choice, including a payer outside the split; participant choice; equal split shares that add up to the total; balances in paise; input checks; unknown expense gets 404; non-members cannot read or change expenses or balances and get 404; Origin check on expense changes.
   - 3 transaction tests: work is committed or rolled back on one connection; an expense and its splits save in one transaction; a failed split insert rolls back the expense.
 
@@ -217,7 +240,8 @@ server/                         Express API
   src/config.ts                 Environment validation (APP_ORIGIN, TRUST_PROXY)
   src/auth/                     Accounts, sessions, validation, Origin check
   src/groups/                   Groups, invite links, validation, membership guard
-  src/expenses/                 Expenses, equal split, validation, balances
+  src/expenses/                 Expenses, splits, validation, balances, payments
+  src/settlements/              Settle-up list, payment validation and routes
   src/db/pool.ts                PostgreSQL connection pool
   src/db/migrate.ts             Migration runner
   tests/                        Vitest tests
@@ -228,7 +252,7 @@ server/                         Express API
 - Money is stored as integer paise in `bigint` columns. Rupee values never use floating-point maths.
 - `expenses.expense_date` is the calendar date the expense was paid. `created_at` is the time the row was entered.
 - Invite links are reusable: one valid link can add more than one new member. A link is valid until it expires (or is revoked). The database stores only a hash of each link token. Step 2 uses the `groups`, `group_members`, and `group_invites` tables already created in Step 0.
-- Group members have equal rights. Step 3 uses the `expenses` and `expense_splits` tables from Step 0. Balances are calculated from expenses, splits, and settlements; no balance is stored. Step 3 calculates paid minus owed. Step 5 will add recorded settlements.
+- Group members have equal rights. The app uses the `expenses`, `expense_splits`, and `settlements` tables from Step 0. Balances are calculated on read as paid minus owed plus payments sent minus payments received; no balance is stored.
 - Expense shares are stored as integer paise. Each split row links to its expense and to a group member, so a split cannot point to a person outside the group. Deleting an expense deletes its splits.
 - Database constraints check positive amounts, the per-expense cap of 1,000,000,000 paise (₹1 crore), valid split methods, distinct payment parties, and that people on an expense or payment belong to the group.
 
@@ -247,5 +271,5 @@ server/                         Express API
 - [x] Step 2: groups, reusable invite links (members can see and revoke active links), join flow, membership guards, trusted client IP for rate limits
 - [x] Step 3: expenses (add, edit, delete, date, payer, participants), equal split, balances in ₹, transaction for expense and splits, split tests
 - [x] Step 4: exact and percentage splits, split tests
-- [ ] Step 5: settle-up list and recorded payments, settlement tests
+- [x] Step 5: settle-up list and recorded payments, payment history, settlement tests
 - [ ] Step 6: responsive and state polish, deployment with hosted PostgreSQL, README with screenshots

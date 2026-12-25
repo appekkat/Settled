@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type {
   CreateExpenseInput,
+  CreatePaymentInput,
   Expense,
   ExpenseSplit,
   ExpensesRepository,
   MemberBalance,
+  Payment,
   UpdateExpenseInput,
 } from '../../src/expenses/repository.js';
 import type { FakeGroupsRepository } from './fake-groups-repository.js';
@@ -26,6 +28,7 @@ interface ExpenseRecord {
 /** In-memory repository with the same rules as the PostgreSQL one. */
 export class FakeExpensesRepository implements ExpensesRepository {
   private readonly expenses = new Map<string, ExpenseRecord>();
+  private readonly payments: Payment[] = [];
 
   constructor(private readonly groups: FakeGroupsRepository) {}
 
@@ -93,7 +96,43 @@ export class FakeExpensesRepository implements ExpensesRepository {
       }
     }
 
+    for (const payment of this.payments) {
+      if (payment.groupId !== groupId) continue;
+      net.set(payment.fromUserId, (net.get(payment.fromUserId) ?? 0) + payment.amountPaise);
+      net.set(payment.toUserId, (net.get(payment.toUserId) ?? 0) - payment.amountPaise);
+    }
+
     return [...net.entries()].map(([userId, netPaise]) => ({ userId, netPaise }));
+  }
+
+  async listPaymentsForGroup(groupId: string): Promise<Payment[]> {
+    return this.payments
+      .map((payment, index) => ({ payment, index }))
+      .filter(({ payment }) => payment.groupId === groupId)
+      .sort(
+        (a, b) =>
+          b.payment.createdAt.getTime() - a.payment.createdAt.getTime() || b.index - a.index,
+      )
+      .map(({ payment }) => ({ ...payment }));
+  }
+
+  async createPayment(input: CreatePaymentInput): Promise<Payment> {
+    const payment: Payment = {
+      id: randomUUID(),
+      groupId: input.groupId,
+      fromUserId: input.fromUserId,
+      toUserId: input.toUserId,
+      amountPaise: input.amountPaise,
+      recordedBy: input.recordedBy,
+      createdAt: new Date(),
+    };
+    this.payments.push(payment);
+    return { ...payment };
+  }
+
+  /** Test helper: total number of stored payments. */
+  countPayments(): number {
+    return this.payments.length;
   }
 
   /** Test helper: total number of stored expenses. */

@@ -10,6 +10,7 @@ import { createPgExpensesRepository, type ExpensesRepository } from './expenses/
 import { createExpensesRouter } from './expenses/routes.js';
 import { createPgGroupsRepository, type GroupsRepository } from './groups/repository.js';
 import { createGroupsRouter, createInvitesRouter } from './groups/routes.js';
+import { createSettlementsRouter } from './settlements/routes.js';
 
 export type Database = Queryable;
 
@@ -75,6 +76,14 @@ export function createApp({
   app.use(
     '/api/groups',
     createExpensesRouter({
+      repository: expensesRepository,
+      groupsRepository,
+      authRepository,
+    }),
+  );
+  app.use(
+    '/api/groups',
+    createSettlementsRouter({
       repository: expensesRepository,
       groupsRepository,
       authRepository,

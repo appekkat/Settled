@@ -30,6 +30,24 @@ export interface MemberBalance {
   netPaise: number;
 }
 
+export interface Payment {
+  id: string;
+  groupId: string;
+  fromUserId: string;
+  toUserId: string;
+  amountPaise: number;
+  recordedBy: string;
+  createdAt: Date;
+}
+
+export interface CreatePaymentInput {
+  groupId: string;
+  fromUserId: string;
+  toUserId: string;
+  amountPaise: number;
+  recordedBy: string;
+}
+
 export interface SaveExpenseInput {
   groupId: string;
   description: string;
@@ -55,8 +73,11 @@ export interface ExpensesRepository {
   /** Replaces the expense and all its splits in one transaction. Null when it is not in the group. */
   updateExpense(input: UpdateExpenseInput): Promise<Expense | null>;
   deleteExpense(groupId: string, expenseId: string): Promise<boolean>;
-  /** Net balance (paid minus owed) for every group member, in join order. */
+  /** Net balance (paid minus owed, adjusted for recorded payments) for every member, in join order. */
   getGroupBalances(groupId: string): Promise<MemberBalance[]>;
+  /** Recorded payments for the group, newest first. */
+  listPaymentsForGroup(groupId: string): Promise<Payment[]>;
+  createPayment(input: CreatePaymentInput): Promise<Payment>;
 }
 
 interface ExpenseRow {
@@ -82,6 +103,16 @@ interface SplitRow {
 interface BalanceRow {
   user_id: string;
   net_paise: string | number;
+}
+
+interface PaymentRow {
+  id: string;
+  group_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  amount_paise: string | number;
+  recorded_by: string;
+  created_at: Date;
 }
 
 const EXPENSE_RETURNING = `id, group_id, description, amount_paise,
@@ -239,10 +270,12 @@ export function createPgExpensesRepository(db: Queryable): ExpensesRepository {
     },
 
     async getGroupBalances(groupId) {
-      // Balances are always calculated from expenses and splits on read.
+      // Balances are always calculated on read:
+      // paid - owed + payments sent - payments received.
       const result = await db.query(
         `SELECT gm.user_id,
-                COALESCE(paid.total, 0) - COALESCE(owed.total, 0) AS net_paise
+                COALESCE(paid.total, 0) - COALESCE(owed.total, 0)
+                  + COALESCE(sent.total, 0) - COALESCE(received.total, 0) AS net_paise
          FROM group_members gm
          LEFT JOIN (
            SELECT e.paid_by AS user_id, SUM(e.amount_paise) AS total
@@ -256,6 +289,18 @@ export function createPgExpensesRepository(db: Queryable): ExpensesRepository {
            WHERE es.group_id = $1
            GROUP BY es.user_id
          ) owed ON owed.user_id = gm.user_id
+         LEFT JOIN (
+           SELECT s.from_user_id AS user_id, SUM(s.amount_paise) AS total
+           FROM settlements s
+           WHERE s.group_id = $1
+           GROUP BY s.from_user_id
+         ) sent ON sent.user_id = gm.user_id
+         LEFT JOIN (
+           SELECT s.to_user_id AS user_id, SUM(s.amount_paise) AS total
+           FROM settlements s
+           WHERE s.group_id = $1
+           GROUP BY s.to_user_id
+         ) received ON received.user_id = gm.user_id
          WHERE gm.group_id = $1
          ORDER BY gm.joined_at ASC, gm.user_id ASC`,
         [groupId],
@@ -264,6 +309,51 @@ export function createPgExpensesRepository(db: Queryable): ExpensesRepository {
         userId: row.user_id,
         netPaise: Number(row.net_paise),
       }));
+    },
+
+    async listPaymentsForGroup(groupId) {
+      const result = await db.query(
+        `SELECT id, group_id, from_user_id, to_user_id, amount_paise, recorded_by, created_at
+         FROM settlements
+         WHERE group_id = $1
+         ORDER BY created_at DESC, id DESC`,
+        [groupId],
+      );
+      return (result.rows as PaymentRow[]).map((row) => ({
+        id: row.id,
+        groupId: row.group_id,
+        fromUserId: row.from_user_id,
+        toUserId: row.to_user_id,
+        amountPaise: Number(row.amount_paise),
+        recordedBy: row.recorded_by,
+        createdAt: row.created_at,
+      }));
+    },
+
+    async createPayment(input) {
+      const result = await db.query(
+        `INSERT INTO settlements (group_id, from_user_id, to_user_id, amount_paise, recorded_by)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, group_id, from_user_id, to_user_id, amount_paise, recorded_by, created_at`,
+        [
+          input.groupId,
+          input.fromUserId,
+          input.toUserId,
+          input.amountPaise,
+          input.recordedBy,
+        ],
+      );
+      const row = result.rows[0] as PaymentRow | undefined;
+      if (!row) throw new Error('Payment insert returned no row.');
+      return {
+        id: row.id,
+        groupId: row.group_id,
+        fromUserId: row.from_user_id,
+        toUserId: row.to_user_id,
+        amountPaise: Number(row.amount_paise),
+        recordedBy: row.recorded_by,
+        createdAt: row.created_at,
+      };
     },
   };
 }

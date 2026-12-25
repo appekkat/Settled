@@ -107,8 +107,8 @@ export default function App() {
 
   if (session.status === 'loading') {
     return (
-      <main className="page">
-        <section className="card" aria-live="polite">
+      <main className="page" id="main-content" tabIndex={-1}>
+        <section className="card" aria-live="polite" aria-busy="true">
           <Brand />
           <div className="status status-checking" role="status">
             <span className="status-dot" aria-hidden="true" />
@@ -121,7 +121,7 @@ export default function App() {
 
   if (session.status === 'error') {
     return (
-      <main className="page">
+      <main className="page" id="main-content" tabIndex={-1}>
         <section className="card" aria-labelledby="app-title">
           <Brand />
           <h1 id="app-title" className="title">

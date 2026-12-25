@@ -2,7 +2,7 @@
 
 Settled is a mobile-first web app for splitting group costs in Indian rupees and settling them fairly. The web app uses React, Vite, and TypeScript. The API uses Node.js, Express, and TypeScript. Data is stored in PostgreSQL.
 
-**Current status:** Step 5 (expenses with all split methods, balances, settle-up list, recorded payments) is ready. Step 6 (polish, deployment, screenshots) is next.
+**Current status:** Step 6 (mobile and desktop layout, empty/loading/error states, accessibility checks) is ready. Deployment steps and README screenshots come next.
 
 ## Requirements
 
@@ -75,9 +75,47 @@ Local setup:
 - `client/vite.config.ts` sets `xfwd: true` on the `/api` proxy. The Vite proxy then adds the browser address to `X-Forwarded-For` and puts it after any value the client sent. With `loopback`, the API reads the address Vite added, so a fake value on the left does not change the client IP.
 - Requests to port 3001 from other machines do not come from loopback. The API ignores their `X-Forwarded-For` header.
 
-Hosted deployment (Step 6): set `TRUST_PROXY` to the hosting provider's proxy address or range. If the provider uses changing proxy addresses and the app listens on a private port, use the hop count instead. Keep the API port private. Do not set it to a value that trusts every address.
+Hosted deployment: set `TRUST_PROXY` to the hosting provider's proxy address or range. If the provider uses changing proxy addresses and the app listens on a private port, use the hop count instead. Keep the API port private. Do not set it to a value that trusts every address. The deployment section below gives the value for the recommended host.
 
 Note for the shared workspace preview: the preview proxy reaches Vite from one internal address and does not pass the browser address. Preview visitors therefore share one rate-limit bucket. Local runs and the final hosted deployment use the real client IP.
+
+## Check Step 6
+
+Step 6 makes the app easy to use on a phone and on a desktop, adds clear empty, loading, and error states, and checks accessibility. These changes are in the browser UI and CSS. `npm test` still runs 88 server tests in total (10 test files).
+
+Layout:
+
+- On a phone (narrow screen), the group page is one column. Cards stack in this order: group name, balances, add an expense, expenses, settle up, payments, active invite links, members. There is no horizontal scroll at 390 px wide.
+- On a wide screen (960 px or more), the group page uses two columns. The group name, back link, and error or loading cards span the full width. The top bar aligns with the wider two-column content.
+- Main reading width is 46 rem on other pages. Buttons and links have a target of at least 44 px in height on touch screens.
+
+Empty, loading, and error states:
+
+- A group with no expenses shows **"No expenses yet. Add one to see who owes what."** in **Balances**, **"No expenses yet."** in **Expenses**, **"All settled up."** in **Settle up**, and **"No payments recorded yet."** under **Payment history**.
+- While data loads, the page shows **"Checking your session…"**, then **"Loading expenses and balances…"**, **"Loading the settle-up list…"**, and **"Loading payments…"** with a status role.
+- If the server cannot be reached, **Balances** shows an error message with a **Try again** button. **Expenses** and **Settle up** say they could not load and point to **Try again**. Clicking **Try again** loads the data again.
+- A missing or private group shows a **Group not found** card with a link back to your groups. A missing page shows a **Page not found** card.
+
+Accessibility checks (done with browser inspection and keyboard tests):
+
+- Every page has one `<h1>`, a `main` landmark with `id="main-content"`, and heading levels that do not skip (for example `h1`, then `h2`, then `h3` under **Payments**).
+- A **Skip to main content** link is the first focusable item. When focused, it is visible at the top left. Pressing Enter moves focus to `<main>`.
+- Every input, select, and checkbox has a visible label. Every button has text or an `aria-label` that says what it does (for example **Edit Beach shack dinner**, **Delete Beach shack dinner**, **Use payment from Chitra Nair to Asha Rao**). The **Revoke** buttons name the link they revoke.
+- Form errors use `aria-invalid="true"` and `aria-describedby` to link the field to its error text. Error messages use `role="alert"`.
+- Focus outlines stay visible, and text uses dark colours on light backgrounds for contrast.
+- The browser tab title is **Settled**.
+
+Default date check:
+
+- The **Date** box in **Add an expense** starts with the user's local calendar date, not the UTC date. `todayAsInput()` in `client/src/components/ExpensesPanel.tsx` uses the local `getFullYear()`, `getMonth()`, and `getDate()` methods. A browser test with an emulated UTC+14 timezone (`Pacific/Kiritimati`, 11:00 UTC) and a UTC-11 timezone (`Pacific/Pago_Pago`) confirmed the box shows the local date when it differs from UTC.
+
+With `npm run dev` running:
+
+1. Open a group page at 390 px wide in the browser's device toolbar. Scroll through the page: it is one column and does not scroll sideways.
+2. Widen the window to 1280 px. The group page shows two columns, and the top bar lines up with the cards.
+3. Reload the page with the network slowed in developer tools to see the loading messages. Stop the API process and reload to see the error message and **Try again**. Start the API and click **Try again**.
+4. Press Tab once after a page load. **Skip to main content** appears. Press Enter and check that focus moves to the main content.
+5. Open **Add an expense** and click **Add expense** with empty fields. The fields show errors and the fields point to their error text for screen readers.
 
 ## Check Step 5
 
@@ -229,8 +267,7 @@ Account rules:
 ```text
 client/                         React + Vite web app
   src/                          App code and styles
-  src/components/               App header with log out
-  src/components/               App header and expenses panel
+  src/components/               App header, group cards, expenses panel
   src/pages/                    Sign-up, login, groups, group, join screens
   src/money.ts                  Rupee text to paise and back, integer maths only
 server/                         Express API

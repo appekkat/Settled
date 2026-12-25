@@ -161,7 +161,7 @@ export function GroupPage({
     return (
       <div className="app-page">
         <AppHeader user={user} onLoggedOut={onLoggedOut} />
-        <main className="app-content">
+        <main className="app-content group-layout" id="main-content" tabIndex={-1}>
           <Link to="/groups" navigate={navigate} className="back-link">
             ← All groups
           </Link>
@@ -173,7 +173,7 @@ export function GroupPage({
 
   if (status === 'loading') {
     return shell(
-      <section className="card" aria-live="polite">
+      <section className="card group-full" aria-live="polite" aria-busy="true">
         <div className="status status-checking" role="status">
           <span className="status-dot" aria-hidden="true" />
           <span>Loading the group…</span>
@@ -184,7 +184,7 @@ export function GroupPage({
 
   if (status === 'not-found') {
     return shell(
-      <section className="card" aria-labelledby="group-missing-title">
+      <section className="card group-full" aria-labelledby="group-missing-title">
         <p className="eyebrow">Groups</p>
         <h1 id="group-missing-title" className="title">
           Group not found
@@ -199,7 +199,7 @@ export function GroupPage({
 
   if (status === 'error' || !group) {
     return shell(
-      <section className="card">
+      <section className="card group-full">
         <p className="eyebrow">Groups</p>
         <p className="form-error" role="alert">
           {loadError || 'Something went wrong. Try again.'}
@@ -303,6 +303,7 @@ export function GroupPage({
                   className="button-secondary button-small button-danger"
                   onClick={() => handleRevoke(invite.id)}
                   disabled={revokingId === invite.id}
+                  aria-label={`Revoke invite link created ${formatDateTime(invite.createdAt)}`}
                 >
                   {revokingId === invite.id ? 'Revoking…' : 'Revoke'}
                 </button>

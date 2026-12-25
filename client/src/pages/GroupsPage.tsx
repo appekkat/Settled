@@ -82,7 +82,7 @@ export function GroupsPage({
   return (
     <div className="app-page">
       <AppHeader user={user} onLoggedOut={onLoggedOut} />
-      <main className="app-content">
+      <main className="app-content" id="main-content" tabIndex={-1}>
         <section className="card" aria-labelledby="groups-title">
           <p className="eyebrow">Groups</p>
           <div className="section-head">

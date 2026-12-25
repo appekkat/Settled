@@ -37,7 +37,7 @@ export function LoginPage({ onAuthenticated, navigate, nextPath }: LoginPageProp
   }
 
   return (
-    <main className="page">
+    <main className="page" id="main-content" tabIndex={-1}>
       <section className="card" aria-labelledby="login-title">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">

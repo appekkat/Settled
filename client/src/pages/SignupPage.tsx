@@ -38,7 +38,7 @@ export function SignupPage({ onAuthenticated, navigate, nextPath }: SignupPagePr
   }
 
   return (
-    <main className="page">
+    <main className="page" id="main-content" tabIndex={-1}>
       <section className="card" aria-labelledby="signup-title">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">

@@ -596,7 +596,12 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
             </div>
           </div>
 
-          <fieldset className="participant-field">
+          <fieldset
+            className="participant-field"
+            aria-describedby={
+              fieldErrors.participantIds || fieldErrors.splits ? 'split-errors' : 'split-hint'
+            }
+          >
             <legend>{participantLegend}</legend>
             <div className="check-list">
               {group.members.map((member) => (
@@ -680,12 +685,13 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
               </div>
             )}
 
-            {fieldErrors.participantIds && (
-              <p className="field-error">{fieldErrors.participantIds}</p>
+            {(fieldErrors.participantIds || fieldErrors.splits) && (
+              <p id="split-errors" className="field-error" role="alert">
+                {fieldErrors.participantIds ?? fieldErrors.splits}
+              </p>
             )}
-            {fieldErrors.splits && <p className="field-error">{fieldErrors.splits}</p>}
 
-            <p className="field-hint">
+            <p id="split-hint" className="field-hint">
               {splitMethod === 'equal'
                 ? 'Each chosen person pays an equal share. The payer can be outside the split. Any leftover paise go to the first people in join order.'
                 : splitMethod === 'exact'
@@ -768,6 +774,7 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
                       className="button-secondary button-small"
                       onClick={() => startEdit(expense)}
                       disabled={saving || deletingId === expense.id}
+                      aria-label={`Edit ${expense.description}`}
                     >
                       Edit
                     </button>
@@ -776,6 +783,7 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
                       className="button-secondary button-small button-danger"
                       onClick={() => void handleDelete(expense)}
                       disabled={saving || deletingId === expense.id}
+                      aria-label={`Delete ${expense.description}`}
                     >
                       {deletingId === expense.id ? 'Deleting…' : 'Delete'}
                     </button>
@@ -824,6 +832,7 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
                       className="button-secondary button-small"
                       onClick={() => prefillPayment(transfer)}
                       disabled={!hasTwoMembers || recordingPayment || saving}
+                      aria-label={`Use payment from ${memberName(transfer.fromUserId)} to ${memberName(transfer.toUserId)}`}
                     >
                       Use this payment
                     </button>

@@ -391,7 +391,7 @@ h1 {
   display: grid;
   gap: 1rem;
   width: 100%;
-  max-width: 40rem;
+  max-width: 46rem;
 }
 
 .app-content .card {
@@ -406,8 +406,31 @@ h1 {
   justify-content: space-between;
   gap: 0.5rem 0.75rem;
   width: 100%;
-  max-width: 40rem;
+  max-width: 46rem;
   margin: 0 auto 1rem;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.75rem;
+  background: #176b4d;
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+  outline: 3px solid rgba(23, 107, 77, 0.35);
+  outline-offset: 2px;
 }
 
 .topbar-brand {
@@ -451,7 +474,8 @@ h1 {
 }
 
 .link-button {
-  padding: 0.35rem 0.25rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.35rem;
   border: 0;
   border-radius: 0.3rem;
   background: transparent;
@@ -519,6 +543,9 @@ h1 {
 }
 
 .back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   justify-self: start;
   color: #176b4d;
   font-size: 0.9rem;
@@ -550,8 +577,8 @@ h1 {
 
 .button-small {
   width: auto;
-  min-height: 2.4rem;
-  padding: 0.45rem 0.8rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
   border-radius: 0.75rem;
   font-size: 0.88rem;
 }
@@ -753,6 +780,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  min-height: 2.75rem;
   padding: 0.65rem 0.8rem;
   border-radius: 0.85rem;
   background: #f2f5f0;
@@ -998,5 +1026,30 @@ h1 {
 @media (min-width: 480px) {
   .form-grid {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 640px) {
+  .app-page {
+    padding: 1.75rem 1.5rem 3rem;
+  }
+}
+
+/* Two columns on wide screens for the group page. The source order still puts
+   the most important cards first for keyboard and screen reader users. */
+@media (min-width: 960px) {
+  .group-layout {
+    max-width: 64rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .group-layout .back-link,
+  .group-layout .group-full {
+    grid-column: 1 / -1;
+  }
+
+  .app-page:has(.group-layout) .topbar {
+    max-width: 64rem;
   }
 }

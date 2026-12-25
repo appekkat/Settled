@@ -74,14 +74,16 @@ export interface MemberBalance {
   netPaise: number;
 }
 
-export interface ExpenseInput {
+export type ExpenseInput = {
   description: string;
   amountPaise: number;
   expenseDate: string;
   paidBy: string;
-  splitMethod: SplitMethod;
-  participantIds: string[];
-}
+} & (
+  | { splitMethod: 'equal'; participantIds: string[] }
+  | { splitMethod: 'exact'; splits: { userId: string; sharePaise: number }[] }
+  | { splitMethod: 'percentage'; splits: { userId: string; percentBp: number }[] }
+);
 
 export class ApiError extends Error {
   readonly status: number;

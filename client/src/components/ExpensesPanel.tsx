@@ -10,9 +10,17 @@ import {
   type ExpenseInput,
   type GroupDetails,
   type MemberBalance,
+  type SplitMethod,
   type User,
 } from '../api';
-import { formatPaise, paiseToRupeeInput, parseRupeesToPaise } from '../money';
+import {
+  basisPointsToPercentInput,
+  formatBasisPoints,
+  formatPaise,
+  paiseToRupeeInput,
+  parsePercentToBasisPoints,
+  parseRupeesToPaise,
+} from '../money';
 
 interface ExpensesPanelProps {
   user: User;
@@ -23,6 +31,7 @@ interface ExpensesPanelProps {
 type LedgerStatus = 'loading' | 'ready' | 'error';
 
 function todayAsInput(): string {
+  // Local calendar date on purpose, not UTC, so the box matches the user's day.
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
@@ -54,9 +63,12 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
   const [amountText, setAmountText] = useState('');
   const [expenseDate, setExpenseDate] = useState(todayAsInput);
   const [paidBy, setPaidBy] = useState(user.id);
+  const [splitMethod, setSplitMethod] = useState<SplitMethod>('equal');
   const [participantIds, setParticipantIds] = useState<string[]>(() =>
     group.members.map((member) => member.id),
   );
+  const [exactTexts, setExactTexts] = useState<Record<string, string>>({});
+  const [percentTexts, setPercentTexts] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -103,7 +115,10 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
     setAmountText('');
     setExpenseDate(todayAsInput());
     setPaidBy(user.id);
+    setSplitMethod('equal');
     setParticipantIds(group.members.map((member) => member.id));
+    setExactTexts({});
+    setPercentTexts({});
     setFieldErrors({});
     setFormError('');
   }
@@ -120,7 +135,20 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
     setAmountText(paiseToRupeeInput(expense.amountPaise));
     setExpenseDate(expense.expenseDate);
     setPaidBy(expense.paidBy);
+    setSplitMethod(expense.splitMethod);
     setParticipantIds(expense.splits.map((split) => split.userId));
+
+    const exact: Record<string, string> = {};
+    const percent: Record<string, string> = {};
+    if (expense.splitMethod === 'exact') {
+      for (const split of expense.splits) exact[split.userId] = paiseToRupeeInput(split.sharePaise);
+    } else if (expense.splitMethod === 'percentage') {
+      for (const split of expense.splits) {
+        percent[split.userId] = basisPointsToPercentInput(split.percentBp ?? 0);
+      }
+    }
+    setExactTexts(exact);
+    setPercentTexts(percent);
     setFieldErrors({});
     setFormError('');
     setActionError('');
@@ -152,15 +180,64 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
       return;
     }
 
-    const input: ExpenseInput = {
+    const base = {
       description: trimmedDescription,
       amountPaise,
       expenseDate,
       paidBy,
-      splitMethod: 'equal',
-      participantIds,
     };
+    const checkedMembers = group.members.filter((member) => participantIds.includes(member.id));
+    let input: ExpenseInput;
 
+    if (splitMethod === 'equal') {
+      input = { ...base, splitMethod: 'equal', participantIds };
+    } else if (splitMethod === 'exact') {
+      const shares: { userId: string; sharePaise: number }[] = [];
+      let sum = 0;
+      let invalid = false;
+      for (const member of checkedMembers) {
+        const sharePaise = parseRupeesToPaise(exactTexts[member.id] ?? '');
+        if (sharePaise === null) {
+          clientErrors[`share-${member.id}`] = 'Enter an amount like 1250 or 1250.50.';
+          invalid = true;
+        } else {
+          shares.push({ userId: member.id, sharePaise });
+          sum += sharePaise;
+        }
+      }
+      if (!invalid && shares.length > 0 && sum !== amountPaise) {
+        clientErrors.splits = `The shares add up to ${formatPaise(sum)}, but the total is ${formatPaise(amountPaise)}.`;
+      }
+      if (Object.keys(clientErrors).length > 0) {
+        setFieldErrors(clientErrors);
+        return;
+      }
+      input = { ...base, splitMethod: 'exact', splits: shares };
+    } else {
+      const splits: { userId: string; percentBp: number }[] = [];
+      let sum = 0;
+      let invalid = false;
+      for (const member of checkedMembers) {
+        const percentBp = parsePercentToBasisPoints(percentTexts[member.id] ?? '');
+        if (percentBp === null) {
+          clientErrors[`share-${member.id}`] = 'Enter a percentage like 33.33, up to 100.';
+          invalid = true;
+        } else {
+          splits.push({ userId: member.id, percentBp });
+          sum += percentBp;
+        }
+      }
+      if (!invalid && sum !== 10000) {
+        clientErrors.splits = `The percentages add up to ${formatBasisPoints(sum)}. They must add up to 100.00%.`;
+      }
+      if (Object.keys(clientErrors).length > 0) {
+        setFieldErrors(clientErrors);
+        return;
+      }
+      input = { ...base, splitMethod: 'percentage', splits };
+    }
+
+    setFieldErrors({});
     setSaving(true);
     try {
       if (editingId) {
@@ -226,6 +303,24 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
 
   const hasExpenses = expenses.length > 0;
   const allSettled = hasExpenses && balances.every((balance) => balance.netPaise === 0);
+  const checkedMembers = group.members.filter((member) => participantIds.includes(member.id));
+
+  const amountPreview = parseRupeesToPaise(amountText);
+  let exactAssigned = 0;
+  for (const member of checkedMembers) {
+    exactAssigned += parseRupeesToPaise(exactTexts[member.id] ?? '') ?? 0;
+  }
+  let percentAssigned = 0;
+  for (const member of checkedMembers) {
+    percentAssigned += parsePercentToBasisPoints(percentTexts[member.id] ?? '') ?? 0;
+  }
+
+  const participantLegend =
+    splitMethod === 'equal'
+      ? 'Split equally between'
+      : splitMethod === 'exact'
+        ? 'Enter each person’s amount'
+        : 'Enter each person’s percentage';
 
   return (
     <>
@@ -329,7 +424,9 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
                 value={amountText}
                 onChange={(event) => setAmountText(event.target.value)}
                 aria-invalid={Boolean(fieldErrors.amountPaise)}
-                aria-describedby={fieldErrors.amountPaise ? 'expense-amount-error' : 'expense-amount-hint'}
+                aria-describedby={
+                  fieldErrors.amountPaise ? 'expense-amount-error' : 'expense-amount-hint'
+                }
               />
               {fieldErrors.amountPaise ? (
                 <p id="expense-amount-error" className="field-error">
@@ -360,31 +457,56 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="expense-paid-by">Paid by</label>
-            <select
-              id="expense-paid-by"
-              value={paidBy}
-              onChange={(event) => setPaidBy(event.target.value)}
-              aria-invalid={Boolean(fieldErrors.paidBy)}
-              aria-describedby={fieldErrors.paidBy ? 'expense-paid-by-error' : undefined}
-            >
-              {group.members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                  {member.id === user.id ? ' (you)' : ''}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.paidBy && (
-              <p id="expense-paid-by-error" className="field-error">
-                {fieldErrors.paidBy}
-              </p>
-            )}
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="expense-paid-by">Paid by</label>
+              <select
+                id="expense-paid-by"
+                value={paidBy}
+                onChange={(event) => setPaidBy(event.target.value)}
+                aria-invalid={Boolean(fieldErrors.paidBy)}
+                aria-describedby={fieldErrors.paidBy ? 'expense-paid-by-error' : undefined}
+              >
+                {group.members.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                    {member.id === user.id ? ' (you)' : ''}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.paidBy && (
+                <p id="expense-paid-by-error" className="field-error">
+                  {fieldErrors.paidBy}
+                </p>
+              )}
+            </div>
+
+            <div className="field">
+              <label htmlFor="expense-split-method">Split method</label>
+              <select
+                id="expense-split-method"
+                value={splitMethod}
+                onChange={(event) => {
+                  setSplitMethod(event.target.value as SplitMethod);
+                  setFieldErrors({});
+                }}
+                aria-invalid={Boolean(fieldErrors.splitMethod)}
+                aria-describedby={fieldErrors.splitMethod ? 'expense-split-method-error' : undefined}
+              >
+                <option value="equal">Equal split</option>
+                <option value="exact">Exact amounts</option>
+                <option value="percentage">Percentages</option>
+              </select>
+              {fieldErrors.splitMethod && (
+                <p id="expense-split-method-error" className="field-error">
+                  {fieldErrors.splitMethod}
+                </p>
+              )}
+            </div>
           </div>
 
           <fieldset className="participant-field">
-            <legend>Split equally between</legend>
+            <legend>{participantLegend}</legend>
             <div className="check-list">
               {group.members.map((member) => (
                 <label key={member.id} className="check-row">
@@ -400,12 +522,84 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
                 </label>
               ))}
             </div>
+
+            {splitMethod !== 'equal' && checkedMembers.length > 0 && (
+              <div className="share-list">
+                {checkedMembers.map((member) => {
+                  const inputId = `share-${member.id}`;
+                  const errorId = `${inputId}-error`;
+                  const shareError = fieldErrors[`share-${member.id}`];
+                  const isExact = splitMethod === 'exact';
+                  return (
+                    <div key={member.id} className="share-row">
+                      <label htmlFor={inputId} className="share-name">
+                        {member.name}
+                        {member.id === user.id ? ' (you)' : ''}
+                      </label>
+                      <div className="share-input-wrap">
+                        <input
+                          id={inputId}
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          className="share-input"
+                          placeholder="0.00"
+                          value={
+                            isExact
+                              ? (exactTexts[member.id] ?? '')
+                              : (percentTexts[member.id] ?? '')
+                          }
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            if (isExact) {
+                              setExactTexts((current) => ({ ...current, [member.id]: value }));
+                            } else {
+                              setPercentTexts((current) => ({ ...current, [member.id]: value }));
+                            }
+                          }}
+                          aria-invalid={Boolean(shareError)}
+                          aria-describedby={shareError ? errorId : undefined}
+                        />
+                        <span className="share-unit" aria-hidden="true">
+                          {isExact ? '₹' : '%'}
+                        </span>
+                      </div>
+                      {shareError && (
+                        <p id={errorId} className="field-error share-error">
+                          {shareError}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+                {splitMethod === 'exact' && amountPreview !== null && (
+                  <p className="field-hint" role="status">
+                    {amountPreview - exactAssigned >= 0
+                      ? `Left to assign: ${formatPaise(amountPreview - exactAssigned)}`
+                      : `Over by ${formatPaise(exactAssigned - amountPreview)}`}
+                  </p>
+                )}
+                {splitMethod === 'percentage' && (
+                  <p className="field-hint" role="status">
+                    {10000 - percentAssigned >= 0
+                      ? `Left to assign: ${formatBasisPoints(10000 - percentAssigned)}`
+                      : `Over by ${formatBasisPoints(percentAssigned - 10000)}`}
+                  </p>
+                )}
+              </div>
+            )}
+
             {fieldErrors.participantIds && (
               <p className="field-error">{fieldErrors.participantIds}</p>
             )}
+            {fieldErrors.splits && <p className="field-error">{fieldErrors.splits}</p>}
+
             <p className="field-hint">
-              Each chosen person pays an equal share. The payer can be outside the split. Any
-              leftover paise go to the first people in join order.
+              {splitMethod === 'equal'
+                ? 'Each chosen person pays an equal share. The payer can be outside the split. Any leftover paise go to the first people in join order.'
+                : splitMethod === 'exact'
+                  ? 'Enter a rupee amount for each ticked person. The amounts must add up to the total. The payer can be outside the split.'
+                  : 'Enter a percentage for each ticked person, with up to 2 decimals. Percentages must add up to 100. Leftover paise go to the largest remainders.'}
             </p>
           </fieldset>
 
@@ -469,10 +663,12 @@ export function ExpensesPanel({ user, group, onSessionExpired }: ExpensesPanelPr
                   <p className="expense-split">
                     {splitLabel(expense.splitMethod)}:{' '}
                     {expense.splits
-                      .map(
-                        (split) =>
-                          `${memberName(split.userId)} ${formatPaise(split.sharePaise)}`,
-                      )
+                      .map((split) => {
+                        const base = `${memberName(split.userId)} ${formatPaise(split.sharePaise)}`;
+                        return expense.splitMethod === 'percentage' && split.percentBp !== null
+                          ? `${base} (${formatBasisPoints(split.percentBp)})`
+                          : base;
+                      })
                       .join(', ')}
                   </p>
                   <div className="expense-actions">

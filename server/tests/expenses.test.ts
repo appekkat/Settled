@@ -283,6 +283,266 @@ describe('Expenses', () => {
     ).toBe(0);
   });
 
+  it('creates an exact split whose shares add up to the total', async () => {
+    const { signUp, post, get } = setup();
+    const asha = await signUp('Asha Rao');
+    const ben = await signUp('Ben Dsouza');
+    const chitra = await signUp('Chitra Nair');
+    const group = await createGroupFor(post, asha.cookie);
+    await addMemberTo(post, asha.cookie, ben.cookie, group.id);
+    await addMemberTo(post, asha.cookie, chitra.cookie, group.id);
+
+    const response = await post(`/api/groups/${group.id}/expenses`, asha.cookie).send({
+      description: 'Cab and snacks',
+      amountPaise: 10000,
+      expenseDate: '2026-12-24',
+      paidBy: asha.user.id,
+      splitMethod: 'exact',
+      // Sent out of join order on purpose. The reply keeps join order.
+      splits: [
+        { userId: chitra.user.id, sharePaise: 5000 },
+        { userId: asha.user.id, sharePaise: 2000 },
+        { userId: ben.user.id, sharePaise: 3000 },
+      ],
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.expense.splitMethod).toBe('exact');
+    expect(response.body.expense.splits).toEqual([
+      { userId: asha.user.id, sharePaise: 2000, percentBp: null },
+      { userId: ben.user.id, sharePaise: 3000, percentBp: null },
+      { userId: chitra.user.id, sharePaise: 5000, percentBp: null },
+    ]);
+    expect(sumShares(response.body.expense)).toBe(10000);
+
+    const balances = await get(`/api/groups/${group.id}/balances`, chitra.cookie);
+    expect(balances.body.balances).toEqual([
+      { userId: asha.user.id, netPaise: 8000 },
+      { userId: ben.user.id, netPaise: -3000 },
+      { userId: chitra.user.id, netPaise: -5000 },
+    ]);
+  });
+
+  it('rejects exact splits with bad shares or a wrong total and saves nothing', async () => {
+    const { signUp, post, get } = setup();
+    const asha = await signUp('Asha Rao');
+    const ben = await signUp('Ben Dsouza');
+    const chitra = await signUp('Chitra Nair');
+    const group = await createGroupFor(post, asha.cookie);
+    await addMemberTo(post, asha.cookie, ben.cookie, group.id);
+    await addMemberTo(post, asha.cookie, chitra.cookie, group.id);
+
+    const base = {
+      description: 'Cab',
+      amountPaise: 10000,
+      expenseDate: '2026-12-24',
+      paidBy: asha.user.id,
+      splitMethod: 'exact',
+    };
+    const goodSplits = [
+      { userId: asha.user.id, sharePaise: 2000 },
+      { userId: ben.user.id, sharePaise: 3000 },
+      { userId: chitra.user.id, sharePaise: 5000 },
+    ];
+
+    const cases: Record<string, unknown>[] = [
+      { ...base, splits: [{ userId: asha.user.id, sharePaise: 9999 }] },
+      {
+        ...base,
+        splits: [
+          { userId: asha.user.id, sharePaise: 2000 },
+          { userId: ben.user.id, sharePaise: 3000 },
+          { userId: chitra.user.id, sharePaise: 4999 },
+        ],
+      },
+      { ...base, splits: [{ userId: asha.user.id, sharePaise: 0 }, { userId: ben.user.id, sharePaise: 10000 }] },
+      { ...base, splits: [{ userId: asha.user.id, sharePaise: -100 }, { userId: ben.user.id, sharePaise: 10100 }] },
+      { ...base, splits: [{ userId: asha.user.id, sharePaise: 10000.5 }] },
+      { ...base, splits: [{ userId: asha.user.id, sharePaise: '10000' }] },
+      { ...base, splits: [{ userId: asha.user.id, sharePaise: 1_000_000_001 }] },
+      {
+        ...base,
+        splits: [
+          { userId: asha.user.id, sharePaise: 5000 },
+          { userId: asha.user.id, sharePaise: 5000 },
+        ],
+      },
+      { ...base, splits: [{ userId: randomUUID(), sharePaise: 10000 }] },
+      { ...base, splits: [] },
+      { ...base },
+      // The exact split body needs splits, not participantIds.
+      { ...base, participantIds: [asha.user.id, ben.user.id, chitra.user.id] },
+    ];
+
+    for (const body of cases) {
+      const response = await post(`/api/groups/${group.id}/expenses`, asha.cookie).send(body);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+      expect(response.body.error.code).toBe('validation_error');
+      expect(response.body.error.fields.splits, JSON.stringify(body)).toEqual(expect.any(String));
+    }
+
+    // A valid exact split still works and its shares add to the total.
+    const good = await post(`/api/groups/${group.id}/expenses`, asha.cookie).send({
+      ...base,
+      splits: goodSplits,
+    });
+    expect(good.status).toBe(201);
+    expect(sumShares(good.body.expense)).toBe(10000);
+
+    const list = await get(`/api/groups/${group.id}/expenses`, asha.cookie);
+    expect(list.body.expenses).toHaveLength(1);
+  });
+
+  it('creates a percentage split and gives leftover paise to the largest remainder', async () => {
+    const { signUp, post, get } = setup();
+    const asha = await signUp('Asha Rao');
+    const ben = await signUp('Ben Dsouza');
+    const chitra = await signUp('Chitra Nair');
+    const group = await createGroupFor(post, asha.cookie);
+    await addMemberTo(post, asha.cookie, ben.cookie, group.id);
+    await addMemberTo(post, asha.cookie, chitra.cookie, group.id);
+
+    const response = await post(`/api/groups/${group.id}/expenses`, asha.cookie).send({
+      description: 'Breakfast',
+      amountPaise: 1000,
+      expenseDate: '2026-12-24',
+      paidBy: asha.user.id,
+      splitMethod: 'percentage',
+      splits: [
+        { userId: asha.user.id, percentBp: 3333 },
+        { userId: ben.user.id, percentBp: 3333 },
+        { userId: chitra.user.id, percentBp: 3334 },
+      ],
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.expense.splitMethod).toBe('percentage');
+    expect(response.body.expense.splits).toEqual([
+      { userId: asha.user.id, sharePaise: 333, percentBp: 3333 },
+      { userId: ben.user.id, sharePaise: 333, percentBp: 3333 },
+      { userId: chitra.user.id, sharePaise: 334, percentBp: 3334 },
+    ]);
+    expect(sumShares(response.body.expense)).toBe(1000);
+
+    const balances = await get(`/api/groups/${group.id}/balances`, ben.cookie);
+    expect(balances.body.balances).toEqual([
+      { userId: asha.user.id, netPaise: 667 },
+      { userId: ben.user.id, netPaise: -333 },
+      { userId: chitra.user.id, netPaise: -334 },
+    ]);
+  });
+
+  it('rejects percentages with a bad sum, range, or a zero paise share', async () => {
+    const { signUp, post, get } = setup();
+    const asha = await signUp('Asha Rao');
+    const ben = await signUp('Ben Dsouza');
+    const chitra = await signUp('Chitra Nair');
+    const group = await createGroupFor(post, asha.cookie);
+    await addMemberTo(post, asha.cookie, ben.cookie, group.id);
+    await addMemberTo(post, asha.cookie, chitra.cookie, group.id);
+
+    const base = {
+      description: 'Breakfast',
+      amountPaise: 1000,
+      expenseDate: '2026-12-24',
+      paidBy: asha.user.id,
+      splitMethod: 'percentage',
+    };
+
+    const cases: Record<string, unknown>[] = [
+      { ...base, splits: [{ userId: asha.user.id, percentBp: 5000 }, { userId: ben.user.id, percentBp: 4999 }] },
+      { ...base, splits: [{ userId: asha.user.id, percentBp: 5001 }, { userId: ben.user.id, percentBp: 5000 }] },
+      { ...base, splits: [{ userId: asha.user.id, percentBp: 0 }, { userId: ben.user.id, percentBp: 10000 }] },
+      { ...base, splits: [{ userId: asha.user.id, percentBp: 10001 }, { userId: ben.user.id, percentBp: 1 }] },
+      { ...base, splits: [{ userId: asha.user.id, percentBp: 3333.5 }, { userId: ben.user.id, percentBp: 6666.5 }] },
+      { ...base, splits: [{ userId: asha.user.id, percentBp: '10000' }] },
+      { ...base, splits: [{ userId: asha.user.id, percentBp: 10000 }, { userId: asha.user.id, percentBp: 1 }] },
+      { ...base, splits: [{ userId: randomUUID(), percentBp: 10000 }] },
+      { ...base, splits: [] },
+      { ...base },
+      // 1 paise split 50/50 leaves one person with 0 paise, which is not allowed.
+      { ...base, amountPaise: 1, splits: [{ userId: asha.user.id, percentBp: 5000 }, { userId: ben.user.id, percentBp: 5000 }] },
+    ];
+
+    for (const body of cases) {
+      const response = await post(`/api/groups/${group.id}/expenses`, asha.cookie).send(body);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+      expect(response.body.error.code).toBe('validation_error');
+      expect(response.body.error.fields.splits, JSON.stringify(body)).toEqual(expect.any(String));
+    }
+
+    const list = await get(`/api/groups/${group.id}/expenses`, asha.cookie);
+    expect(list.body.expenses).toEqual([]);
+  });
+
+  it('lets a member change the split method when editing an expense', async () => {
+    const { signUp, post, put, get } = setup();
+    const asha = await signUp('Asha Rao');
+    const ben = await signUp('Ben Dsouza');
+    const chitra = await signUp('Chitra Nair');
+    const group = await createGroupFor(post, asha.cookie);
+    await addMemberTo(post, asha.cookie, ben.cookie, group.id);
+    await addMemberTo(post, asha.cookie, chitra.cookie, group.id);
+
+    const created = await post(`/api/groups/${group.id}/expenses`, asha.cookie).send({
+      description: 'Dinner',
+      amountPaise: 9000,
+      expenseDate: '2026-12-24',
+      paidBy: asha.user.id,
+      splitMethod: 'equal',
+      participantIds: [asha.user.id, ben.user.id, chitra.user.id],
+    });
+    expect(created.status).toBe(201);
+    const expenseId = created.body.expense.id;
+
+    const toPercent = await put(`/api/groups/${group.id}/expenses/${expenseId}`, ben.cookie).send({
+      description: 'Dinner',
+      amountPaise: 10000,
+      expenseDate: '2026-12-24',
+      paidBy: asha.user.id,
+      splitMethod: 'percentage',
+      splits: [
+        { userId: asha.user.id, percentBp: 6000 },
+        { userId: ben.user.id, percentBp: 4000 },
+      ],
+    });
+    expect(toPercent.status).toBe(200);
+    expect(toPercent.body.expense.splitMethod).toBe('percentage');
+    expect(toPercent.body.expense.splits).toEqual([
+      { userId: asha.user.id, sharePaise: 6000, percentBp: 6000 },
+      { userId: ben.user.id, sharePaise: 4000, percentBp: 4000 },
+    ]);
+    expect(sumShares(toPercent.body.expense)).toBe(10000);
+
+    const balances = await get(`/api/groups/${group.id}/balances`, asha.cookie);
+    expect(balances.body.balances).toEqual([
+      { userId: asha.user.id, netPaise: 4000 },
+      { userId: ben.user.id, netPaise: -4000 },
+      { userId: chitra.user.id, netPaise: 0 },
+    ]);
+
+    const toExact = await put(`/api/groups/${group.id}/expenses/${expenseId}`, chitra.cookie).send({
+      description: 'Dinner',
+      amountPaise: 10000,
+      expenseDate: '2026-12-24',
+      paidBy: asha.user.id,
+      splitMethod: 'exact',
+      splits: [
+        { userId: asha.user.id, sharePaise: 2500 },
+        { userId: ben.user.id, sharePaise: 3500 },
+        { userId: chitra.user.id, sharePaise: 4000 },
+      ],
+    });
+    expect(toExact.status).toBe(200);
+    expect(toExact.body.expense.splitMethod).toBe('exact');
+    expect(toExact.body.expense.splits).toEqual([
+      { userId: asha.user.id, sharePaise: 2500, percentBp: null },
+      { userId: ben.user.id, sharePaise: 3500, percentBp: null },
+      { userId: chitra.user.id, sharePaise: 4000, percentBp: null },
+    ]);
+    expect(sumShares(toExact.body.expense)).toBe(10000);
+  });
+
   it('validates the expense input and saves nothing on error', async () => {
     const { signUp, post, get } = setup();
     const asha = await signUp('Asha Rao');
@@ -327,9 +587,10 @@ describe('Expenses', () => {
       { body: { ...valid, paidBy: randomUUID() }, field: 'paidBy' },
       { body: { ...valid, paidBy: 'not-a-uuid' }, field: 'paidBy' },
       { body: withoutKey('paidBy'), field: 'paidBy' },
-      { body: { ...valid, splitMethod: 'exact' }, field: 'splitMethod' },
-      { body: { ...valid, splitMethod: 'percentage' }, field: 'splitMethod' },
+      { body: { ...valid, splitMethod: 'ratio' }, field: 'splitMethod' },
       { body: withoutKey('splitMethod'), field: 'splitMethod' },
+      { body: { ...valid, splitMethod: 'exact' }, field: 'splits' },
+      { body: { ...valid, splitMethod: 'percentage' }, field: 'splits' },
       { body: { ...valid, participantIds: [] }, field: 'participantIds' },
       { body: { ...valid, participantIds: [asha.user.id, asha.user.id] }, field: 'participantIds' },
       { body: { ...valid, participantIds: [randomUUID()] }, field: 'participantIds' },

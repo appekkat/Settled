@@ -775,6 +775,69 @@ h1 {
   outline-offset: 1px;
 }
 
+.share-list {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+
+.share-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.85rem;
+  background: #eef3ee;
+}
+
+.share-name {
+  color: #15352a;
+  font-size: 0.92rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.share-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.share-input {
+  width: 7.5rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid rgba(21, 53, 42, 0.22);
+  border-radius: 0.75rem;
+  background: #ffffff;
+  color: #15352a;
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: right;
+}
+
+.share-input:focus {
+  outline: 3px solid rgba(23, 107, 77, 0.25);
+  outline-offset: 1px;
+  border-color: #176b4d;
+}
+
+.share-input[aria-invalid='true'] {
+  border-color: #b23a32;
+}
+
+.share-unit {
+  width: 1rem;
+  color: #4a6459;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.share-error {
+  grid-column: 1 / -1;
+}
+
 .balance-list,
 .expense-list {
   display: grid;

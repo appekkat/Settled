@@ -2,7 +2,7 @@
 
 Settled is a mobile-first web app for splitting group costs in Indian rupees and settling them fairly. The web app uses React, Vite, and TypeScript. The API uses Node.js, Express, and TypeScript. Data is stored in PostgreSQL.
 
-**Current status:** Step 3 (expenses, equal split, balances) is ready. Steps 4 to 6 are next. Screenshots will be added to this README in the final step.
+**Current status:** Step 4 (expenses, equal, exact, and percentage splits, balances) is ready. Steps 5 and 6 are next. Screenshots will be added to this README in the final step.
 
 ## Requirements
 
@@ -79,19 +79,29 @@ Hosted deployment (Step 6): set `TRUST_PROXY` to the hosting provider's proxy ad
 
 Note for the shared workspace preview: the preview proxy reaches Vite from one internal address and does not pass the browser address. Preview visitors therefore share one rate-limit bucket. Local runs and the final hosted deployment use the real client IP.
 
+## Check Step 4
+
+Step 4 adds two more split methods to the expense form: exact amounts and percentages. The API accepts them through `splitMethod` and `splits`.
+
+- `npm test` runs 75 server tests in total. Step 4 adds:
+  - 5 expense tests: exact split whose shares add up to the total; bad exact splits rejected; percentage split where leftover paise go to the largest remainder; bad percentages rejected; changing the split method while editing.
+  - 6 split tests: exact shares kept in join order; percentage floors with leftover paise to the largest remainder (ties by join order); shares always add up to the total for many amounts and percentages; bad percentages rejected.
+- With `npm run dev` running, open a group and try the **Split method** box:
+  1. **Exact amounts**: tick the people who share the cost and type a rupee amount for each. The form shows **Left to assign** or **Over by** as you type. If the shares do not add up to the total, the form says so and does not save. Click **Add expense**. The list shows **Exact amounts** and each share. Balances update.
+  2. **Percentages**: type a percentage for each ticked person, with up to 2 decimals, for example `33.33`, `33.33`, `33.34`. The form shows what is left to assign. Percentages must add up to `100.00%`. Click **Add expense**. For ₹10 (1000 paise) and `33.33`, `33.33`, `33.34`, the shares are `₹3.33`, `₹3.33`, `₹3.34`. The last one gets the extra paise because it has the largest remainder.
+  3. Edit an expense and switch its split method. The form fills with the current shares for that method. Save and check that the list and balances update.
+
+Split rules:
+
+- **Exact amounts:** each chosen person gets the rupee amount you type, in whole paise. Each share must be more than zero. The shares must add up to the total.
+- **Percentages:** the form reads your percent text into whole basis points (`33.33%` = `3333`). The server stores `percentBp`, from `1` to `10000`, and the percentages must add up to `10000`. Each share starts at `floor(total × percentBp / 10000)`, using integer maths only. Leftover paise go one each to the largest fractional remainders. Ties go to the first person in join order. Each share must be at least 1 paise.
+- Editing replaces the split method and all its splits. The API body for exact and percentage splits uses `splits` instead of `participantIds`. The response always includes `sharePaise` and `percentBp` (`null` for equal and exact splits).
+
 ## Check Step 3
 
-- `npm test` runs 64 server tests:
-  - 11 expense tests: add, edit, and delete an expense; date field; payer choice, including a payer outside the split; participant choice; equal split shares that add up to the total; balances in paise; input checks; unknown expense gets 404; non-members cannot read or change expenses or balances and get 404; Origin check on expense changes.
-  - 3 equal split tests: leftover paise go to the first people in join order, shares always add up to the total and differ by at most 1 paise, bad amounts are rejected.
+- `npm test` runs 75 server tests in total. Step 3 adds:
+  - 11 expense tests from Step 3: add, edit, and delete an expense; date field; payer choice, including a payer outside the split; participant choice; equal split shares that add up to the total; balances in paise; input checks; unknown expense gets 404; non-members cannot read or change expenses or balances and get 404; Origin check on expense changes.
   - 3 transaction tests: work is committed or rolled back on one connection; an expense and its splits save in one transaction; a failed split insert rolls back the expense.
-  - 13 group and invite tests from Step 2.
-  - 4 trust proxy tests from Step 2.
-  - 19 account tests from Step 1.
-  - 7 config tests for `APP_ORIGIN` and `TRUST_PROXY`.
-  - 4 health and fallback tests.
-- `npm run typecheck` checks both TypeScript projects.
-- `npm run build` compiles the server and builds the client.
 
 With `npm run dev` running, sign in and open a group with at least two members (see [Check Step 2](#check-step-2) to make a group and add members):
 
@@ -236,6 +246,6 @@ server/                         Express API
 - [x] Step 1: accounts, sessions, validation, rate limits, Origin check, cookie flags, sign-up and login screens
 - [x] Step 2: groups, reusable invite links (members can see and revoke active links), join flow, membership guards, trusted client IP for rate limits
 - [x] Step 3: expenses (add, edit, delete, date, payer, participants), equal split, balances in ₹, transaction for expense and splits, split tests
-- [ ] Step 4: exact and percentage splits, split tests
+- [x] Step 4: exact and percentage splits, split tests
 - [ ] Step 5: settle-up list and recorded payments, settlement tests
 - [ ] Step 6: responsive and state polish, deployment with hosted PostgreSQL, README with screenshots

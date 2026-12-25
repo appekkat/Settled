@@ -8,8 +8,9 @@ import {
 } from '../groups/access.js';
 import type { GroupsRepository } from '../groups/repository.js';
 import { isUuid } from '../ids.js';
+import type { FieldErrors } from '../validation.js';
 import type { ExpensesRepository } from './repository.js';
-import { splitEqually, type SplitShare } from './split.js';
+import { splitByPercent, splitEqually, splitExact, type SplitShare } from './split.js';
 import { validateExpenseInput, type ExpenseInput } from './validation.js';
 
 export interface ExpensesRouterOptions {
@@ -25,13 +26,36 @@ function sendExpenseNotFound(res: Response): void {
 }
 
 /**
- * Turns validated input into split rows. People are kept in group join order,
- * so leftover paise from an equal split go to the first members who joined.
+ * Turn validated input into split rows. People are kept in group join order,
+ * so leftover paise go to the first members who joined.
  */
-function buildEqualSplits(input: ExpenseInput, memberIds: string[]): SplitShare[] {
-  const selected = new Set(input.participantIds);
-  const ordered = memberIds.filter((id) => selected.has(id));
-  return splitEqually(input.amountPaise, ordered);
+function buildSplits(
+  input: ExpenseInput,
+  memberIds: string[],
+): { ok: true; splits: SplitShare[] } | { ok: false; fields: FieldErrors } {
+  if (input.splitMethod === 'equal') {
+    const selected = new Set(input.participantIds);
+    const ordered = memberIds.filter((id) => selected.has(id));
+    return { ok: true, splits: splitEqually(input.amountPaise, ordered) };
+  }
+
+  if (input.splitMethod === 'exact') {
+    const shareByUser = new Map(input.shares.map((share) => [share.userId, share.sharePaise]));
+    const ordered = memberIds
+      .filter((id) => shareByUser.has(id))
+      .map((id) => ({ userId: id, sharePaise: shareByUser.get(id) ?? 0 }));
+    return { ok: true, splits: splitExact(ordered) };
+  }
+
+  const percentByUser = new Map(input.percents.map((entry) => [entry.userId, entry.percentBp]));
+  const ordered = memberIds
+    .filter((id) => percentByUser.has(id))
+    .map((id) => ({ userId: id, percentBp: percentByUser.get(id) ?? 0 }));
+  const splits = splitByPercent(input.amountPaise, ordered);
+  if (splits.some((split) => split.sharePaise < 1)) {
+    return { ok: false, fields: { splits: "Each person's share must be at least 1 paise." } };
+  }
+  return { ok: true, splits };
 }
 
 export function createExpensesRouter(options: ExpensesRouterOptions) {
@@ -61,6 +85,12 @@ export function createExpensesRouter(options: ExpensesRouterOptions) {
       return;
     }
 
+    const splitResult = buildSplits(parsed.value, memberIds);
+    if (!splitResult.ok) {
+      sendValidationError(res, splitResult.fields);
+      return;
+    }
+
     const expense = await repository.createExpense({
       groupId: access.group.id,
       description: parsed.value.description,
@@ -69,7 +99,7 @@ export function createExpensesRouter(options: ExpensesRouterOptions) {
       splitMethod: parsed.value.splitMethod,
       paidBy: parsed.value.paidBy,
       createdBy: access.user.id,
-      splits: buildEqualSplits(parsed.value, memberIds),
+      splits: splitResult.splits,
     });
     res.status(201).json({ expense });
   });
@@ -91,6 +121,12 @@ export function createExpensesRouter(options: ExpensesRouterOptions) {
       return;
     }
 
+    const splitResult = buildSplits(parsed.value, memberIds);
+    if (!splitResult.ok) {
+      sendValidationError(res, splitResult.fields);
+      return;
+    }
+
     const expense = await repository.updateExpense({
       expenseId,
       groupId: access.group.id,
@@ -99,7 +135,7 @@ export function createExpensesRouter(options: ExpensesRouterOptions) {
       expenseDate: parsed.value.expenseDate,
       splitMethod: parsed.value.splitMethod,
       paidBy: parsed.value.paidBy,
-      splits: buildEqualSplits(parsed.value, memberIds),
+      splits: splitResult.splits,
     });
     if (!expense) {
       sendExpenseNotFound(res);

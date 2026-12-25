@@ -49,3 +49,36 @@ export function paiseToRupeeInput(paise: number): string {
   const remainder = abs - rupees * 100;
   return `${rupees}.${String(remainder).padStart(2, '0')}`;
 }
+
+/**
+ * Reads percent text like "33.33" into whole basis points (10000 = 100%) with
+ * integer maths only. Returns null when the text is not a valid percentage.
+ */
+export function parsePercentToBasisPoints(raw: string): number | null {
+  const value = raw.trim();
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+  if (!match) return null;
+
+  const wholeText = (match[1] ?? '').replace(/^0+(?=\d)/, '');
+  if (wholeText.length > 3) return null;
+
+  const whole = Number(wholeText);
+  const fractionText = (match[2] ?? '').padEnd(2, '0');
+  const basisPoints = whole * 100 + Number(fractionText);
+  if (!Number.isSafeInteger(basisPoints) || basisPoints <= 0 || basisPoints > 10000) return null;
+  return basisPoints;
+}
+
+/** Formats basis points for a percent box, like 33.33 (no % sign). */
+export function basisPointsToPercentInput(basisPoints: number): string {
+  const abs = Math.abs(basisPoints);
+  const whole = Math.floor(abs / 100);
+  const fraction = abs - whole * 100;
+  const sign = basisPoints < 0 ? '-' : '';
+  return `${sign}${whole}.${String(fraction).padStart(2, '0')}`;
+}
+
+/** Formats basis points as a percentage, like 33.33%. */
+export function formatBasisPoints(basisPoints: number): string {
+  return `${basisPointsToPercentInput(basisPoints)}%`;
+}

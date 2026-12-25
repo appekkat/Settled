@@ -1,0 +1,241 @@
+# Settled
+
+Settled is a mobile-first web app for splitting group costs in Indian rupees and settling them fairly. The web app uses React, Vite, and TypeScript. The API uses Node.js, Express, and TypeScript. Data is stored in PostgreSQL.
+
+**Current status:** Step 3 (expenses, equal split, balances) is ready. Steps 4 to 6 are next. Screenshots will be added to this README in the final step.
+
+## Requirements
+
+- Node.js 22.12 or newer (Node 24 is recommended) and npm.
+- PostgreSQL 14 or newer.
+
+## Run locally
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create a PostgreSQL role and database. You can use any username and password. This example matches `server/.env.example`:
+
+   ```sql
+   CREATE ROLE settled WITH LOGIN PASSWORD 'settled';
+   CREATE DATABASE settled OWNER settled;
+   ```
+
+3. Create your local environment file and edit `DATABASE_URL` if needed:
+
+   ```bash
+   cp server/.env.example server/.env
+   ```
+
+   URL-encode special characters in the password.
+
+   `APP_ORIGIN` is optional. Use it when a proxy changes the `Host` header, for example in a hosted deployment or a preview link. List the public web origins with commas, like `APP_ORIGIN=https://settled.example.com`. Local development at <http://localhost:3000> does not need it.
+
+   `TRUST_PROXY` tells Express which proxy may set the client IP address. `server/.env.example` sets `TRUST_PROXY=loopback` for the local Vite proxy. See [Proxy and client IP](#proxy-and-client-ip) below.
+
+4. Apply the database migrations:
+
+   ```bash
+   npm run db:migrate
+   ```
+
+   The migration runner applies each file in `server/migrations/` once, in filename order. It records each applied file in `schema_migrations`. Running it again prints `No pending migrations. 1 already applied.`
+
+5. Start the API and web app together:
+
+   ```bash
+   npm run dev
+   ```
+
+   - Web app: <http://localhost:3000>
+   - API health check: <http://localhost:3001/api/health> (the web app calls it through <http://localhost:3000/api/health>)
+
+## Proxy and client IP
+
+Rate limits use the client IP address. Express reads this address from the network connection. When a reverse proxy sits in front of the API, the proxy adds the client address in the `X-Forwarded-For` header. Express reads that header only from proxies it trusts. Without this setting, every client behind the proxy looks like the proxy, and they all share one rate-limit bucket.
+
+`TRUST_PROXY` lists only the proxy that is really in front of the API. The API refuses to start if the value is not valid. It also rejects ranges like `0.0.0.0/0` that would trust every address.
+
+| Value | Effect |
+| --- | --- |
+| not set or `false` | Trust no proxy. The API ignores `X-Forwarded-For`. This is the default. |
+| `loopback` | Trust only proxies on this machine. Local development uses this because the Vite dev proxy runs on the same machine and forwards `/api`. The Vite proxy adds the browser address to `X-Forwarded-For`. |
+| `10.0.0.5` or `10.0.0.0/24` | Trust only the listed proxy IP addresses or ranges. Use a comma between entries. Use this when the host gives fixed proxy addresses. |
+| `linklocal` or `uniquelocal` | Trust the named private address groups. Use this only when the proxy is inside that network. |
+| `1` (a hop count) | Trust that many proxies from the right of the request chain. Use this only when the API port is private and can be reached only through the host's proxy. |
+
+Do not use `true` or a wide range. If a client can reach the API directly, it could then fake its IP and get around the rate limit. Keep the API port private in hosted deployments.
+
+Local setup:
+
+- `server/.env.example` sets `TRUST_PROXY=loopback`.
+- `client/vite.config.ts` sets `xfwd: true` on the `/api` proxy. The Vite proxy then adds the browser address to `X-Forwarded-For` and puts it after any value the client sent. With `loopback`, the API reads the address Vite added, so a fake value on the left does not change the client IP.
+- Requests to port 3001 from other machines do not come from loopback. The API ignores their `X-Forwarded-For` header.
+
+Hosted deployment (Step 6): set `TRUST_PROXY` to the hosting provider's proxy address or range. If the provider uses changing proxy addresses and the app listens on a private port, use the hop count instead. Keep the API port private. Do not set it to a value that trusts every address.
+
+Note for the shared workspace preview: the preview proxy reaches Vite from one internal address and does not pass the browser address. Preview visitors therefore share one rate-limit bucket. Local runs and the final hosted deployment use the real client IP.
+
+## Check Step 3
+
+- `npm test` runs 64 server tests:
+  - 11 expense tests: add, edit, and delete an expense; date field; payer choice, including a payer outside the split; participant choice; equal split shares that add up to the total; balances in paise; input checks; unknown expense gets 404; non-members cannot read or change expenses or balances and get 404; Origin check on expense changes.
+  - 3 equal split tests: leftover paise go to the first people in join order, shares always add up to the total and differ by at most 1 paise, bad amounts are rejected.
+  - 3 transaction tests: work is committed or rolled back on one connection; an expense and its splits save in one transaction; a failed split insert rolls back the expense.
+  - 13 group and invite tests from Step 2.
+  - 4 trust proxy tests from Step 2.
+  - 19 account tests from Step 1.
+  - 7 config tests for `APP_ORIGIN` and `TRUST_PROXY`.
+  - 4 health and fallback tests.
+- `npm run typecheck` checks both TypeScript projects.
+- `npm run build` compiles the server and builds the client.
+
+With `npm run dev` running, sign in and open a group with at least two members (see [Check Step 2](#check-step-2) to make a group and add members):
+
+1. The group page shows **Balances** with **"No expenses yet. Add one to see who owes what."**, an **Add an expense** form, and **Expenses** with **"No expenses yet."**
+2. In **Add an expense**, type a description and an amount, for example `1000` or `1000.50`. The date box starts with today. Choose who paid. Untick people to change who shares the cost. Click **Add expense**.
+3. **Expenses** lists the new expense with its date, who paid, the amount, and each person's share. **Balances** shows **"Gets back"** in green for people who paid more than their share, and **"Owes"** in red for people who paid less. The amounts add up to zero.
+4. Equal split with leftover paise: add `100` split between three people. The shares are `₹33.34`, `₹33.33`, and `₹33.33`, in member join order. The first person who joined gets the extra paise.
+5. Payer outside the split: choose Asha as **Paid by**, untick Asha, and keep Ben and Chitra ticked. Asha gets back the full amount and Ben and Chitra owe half each.
+6. Click **Edit** on an expense. The form fills with its values and the heading changes to **Edit expense**. Change the amount, date, payer, or people, then click **Save changes**. The list and balances update. Any member can edit or delete any expense in the group.
+7. Click **Delete** and confirm. The expense disappears and the balances update.
+8. Checks on the form: a bad amount like `12.345` or `abc` shows **"Enter an amount like 1250 or 1250.50, up to ₹1,00,00,000."** An empty description or no chosen people shows an error under that field. The server repeats these checks and returns `400` with code `validation_error`.
+9. Non-members cannot see or change expenses. A signed-in person who is not in the group gets `404` with code `group_not_found` for the expense list, adding an expense, editing, deleting, and balances. The tests cover this.
+
+Expense and money rules:
+
+- Money is integer paise everywhere in the app and database. The browser reads rupee text like `1250.50` into paise with integer string maths. It never uses floating-point maths for money.
+- The API accepts `amountPaise` as a whole number. The limit is `1000000000` paise (₹1,00,00,000) for one expense.
+- The server always calculates the shares. The browser cannot send its own share amounts.
+- Equal split: `base = total // people` and the leftover paise go one each to the first people in member join order. Each share is at least 1 paise, so the amount must be at least 1 paise per person.
+- The payer must be a group member and can be outside the split. Every chosen participant must be a group member. The same person cannot be chosen twice.
+- `expenseDate` is a calendar date in `YYYY-MM-DD` form, from 1900 to 2100. It stays the same in every time zone. `createdAt` and `updatedAt` record when the row was entered or changed.
+- Saving an expense and its splits happens in one database transaction. Editing replaces the expense row and all its splits in one transaction. If a split fails, the whole change rolls back.
+- Balances are calculated on read as paid minus owed for each member, in paise. Positive means the member gets money back. The balances of all members add up to zero. The formula will add recorded payments in Step 5.
+- Any member can add, edit, and delete any expense in their group.
+- API routes: `GET/POST /api/groups/:groupId/expenses`, `PUT/DELETE /api/groups/:groupId/expenses/:expenseId`, and `GET /api/groups/:groupId/balances`. A missing session gets `401`. An unknown or malformed expense gets `404` with code `expense_not_found`.
+
+## Check Step 2
+
+- `npm test` runs 64 server tests in total. Step 2 adds:
+  - 13 group and invite tests: create and list groups, group name checks, reusable links, several members joining with one link, any member can see and revoke active links, expired and revoked links rejected, non-member access gets 404, invite preview needs sign-in and shows only the group name, Origin check on group changes.
+  - 4 trust proxy tests: spoofed `X-Forwarded-For` is ignored when no proxy is trusted, the address added by the trusted loopback proxy is used, an unlisted proxy is not trusted, and a hop count works.
+
+With `npm run dev` running, use private windows or two browsers so each person has their own session:
+
+1. Open <http://localhost:3000/signup> and create an account as Asha. The app opens `/groups` and shows **"No groups yet."**
+2. Click **Create a group**, type `Goa Trip`, and click **Create group**. The group page shows **"Goa Trip"**, **1 member**, and **"No active invite links."**
+3. Click **Create invite link**. The page shows the full link once in a box with a **Copy link** button. The **Active invite links** card shows when the link was created, when it expires (7 days later), and a **Revoke** button.
+4. In a private window, create an account as Ben and open the invite link. Because you are signed out, the app asks you to sign in or create an account. After sign-in, the invite page shows only the group name: **"Join Goa Trip"**. Click **Join group**. Ben now sees the group page with Asha and Ben in **Members**, and `/groups` lists **Goa Trip** with **2 members**.
+5. Reusable link: in a third private window, create an account as Chitra and open the same link (before it is revoked). Chitra can join too. **Members** then shows three people.
+6. Any member can see and revoke active links. As Ben or Chitra, open the group page and click **Revoke** in **Active invite links**. The list shows **"No active invite links."** Open the old link again: the page says **"Invite link not valid"**.
+7. Non-member access: sign in as a person who is not in the group and open `/groups/<group-id>`. The page says **"Group not found"**. The API also returns `404` with code `group_not_found` for group details, the active invite list, creating an invite, and revoking an invite.
+8. Expired link: this is covered by `npm test`. To see it locally without waiting 7 days, run this against your local database and then open an active invite link:
+
+   ```sql
+   UPDATE group_invites
+   SET created_at = now() - interval '8 days', expires_at = now() - interval '1 day'
+   WHERE revoked_at IS NULL;
+   ```
+
+   The link then shows **"Invite link not valid"** and drops off the active invite list. This changes local data only. Revoke is the normal way to stop a link early.
+
+Invite rules:
+
+- A link is reusable. One valid link adds any number of new members until it expires (7 days after creation) or any member revokes it.
+- The raw token appears only in the link and in the response that creates it. The server stores only a SHA-256 hash. So the full link shows once when it is created. The active list shows each active link's creation and expiry times so any member can revoke it. To share a link again, create a new one.
+- The invite preview needs a signed-in account and shows only the group name before joining.
+- All members have equal rights: view members, create links, view active links, and revoke links.
+- Joining through a link for a group you are already in is safe. It does not add you twice.
+- Non-members get `404` for group data. The API does not reveal that the group exists.
+
+## Check accounts (Step 1)
+
+The account tests are part of `npm test`. They cover:
+
+- sign-up, password hashing with Argon2id, and the session cookie flags
+- duplicate emails (including capital letters)
+- wrong passwords and unknown emails
+- input validation and logout
+- rate limits on sign-up and login, with the client IP taken from the trusted proxy only
+- rejection of a missing or different `Origin` header
+- acceptance of an `APP_ORIGIN` entry when a proxy changes the `Host` header
+
+With `npm run dev` running:
+
+1. Open <http://localhost:3000>. With no session, the app opens `/login`.
+2. Create an account on `/signup`. The app signs you in.
+3. Reload the page. You stay signed in.
+4. Open the browser developer tools, then **Application → Cookies**. The cookie `settled_session` has `HttpOnly` and `SameSite=Lax`. It has no `Secure` flag in local development. Set `NODE_ENV=production` to add `Secure`.
+5. Click **Log out**. The app returns to `/login`. A reload does not sign you in again.
+6. On `/login`, type the same email with a wrong password. The page says **"Email or password is not correct."**
+7. On `/signup`, type the same email again. The email field says **"This email is already registered."**
+8. To see the `Origin` check, send a request that changes data from another origin:
+
+   ```bash
+   curl -i -X POST http://localhost:3001/api/auth/login \
+     -H 'Content-Type: application/json' \
+     -H 'Origin: https://evil.example' \
+     -d '{"email":"you@example.com","password":"your password"}'
+   ```
+
+   The API answers `403` with code `invalid_origin`. A request with no `Origin` header also gets `403`. A browser sends the correct `Origin` header by itself. Command-line tools must send it, for example `-H 'Origin: http://localhost:3001'`. The API also accepts an `Origin` that matches `Host`, or one listed in `APP_ORIGIN`.
+9. Rate limits: one client IP can make 10 sign-ups per hour and 10 login attempts per 15 minutes. More attempts get `429` with code `rate_limited`. The counters live in the API process memory, so a restart clears them.
+
+Account rules:
+
+- A password must have 8 to 128 characters. The server stores only an Argon2id hash.
+- A session lasts 30 days. The cookie holds a random token. The database stores only a SHA-256 hash of that token.
+- Sessions, emails, and passwords are checked on the server. The server never trusts the browser.
+
+## Project layout
+
+```text
+client/                         React + Vite web app
+  src/                          App code and styles
+  src/components/               App header with log out
+  src/components/               App header and expenses panel
+  src/pages/                    Sign-up, login, groups, group, join screens
+  src/money.ts                  Rupee text to paise and back, integer maths only
+server/                         Express API
+  migrations/                   SQL migrations, applied in filename order
+  src/app.ts                    Express app, health route, JSON fallbacks
+  src/index.ts                  Server entry point
+  src/config.ts                 Environment validation (APP_ORIGIN, TRUST_PROXY)
+  src/auth/                     Accounts, sessions, validation, Origin check
+  src/groups/                   Groups, invite links, validation, membership guard
+  src/expenses/                 Expenses, equal split, validation, balances
+  src/db/pool.ts                PostgreSQL connection pool
+  src/db/migrate.ts             Migration runner
+  tests/                        Vitest tests
+```
+
+## Schema notes
+
+- Money is stored as integer paise in `bigint` columns. Rupee values never use floating-point maths.
+- `expenses.expense_date` is the calendar date the expense was paid. `created_at` is the time the row was entered.
+- Invite links are reusable: one valid link can add more than one new member. A link is valid until it expires (or is revoked). The database stores only a hash of each link token. Step 2 uses the `groups`, `group_members`, and `group_invites` tables already created in Step 0.
+- Group members have equal rights. Step 3 uses the `expenses` and `expense_splits` tables from Step 0. Balances are calculated from expenses, splits, and settlements; no balance is stored. Step 3 calculates paid minus owed. Step 5 will add recorded settlements.
+- Expense shares are stored as integer paise. Each split row links to its expense and to a group member, so a split cannot point to a person outside the group. Deleting an expense deletes its splits.
+- Database constraints check positive amounts, the per-expense cap of 1,000,000,000 paise (₹1 crore), valid split methods, distinct payment parties, and that people on an expense or payment belong to the group.
+
+## Approved plan changes
+
+- **Expense date:** added `expenses.expense_date` and a matching form field will come with the expense form.
+- **Reusable invite links:** changed the invite flow so one link can invite several people until it expires. Members can see active invite links and revoke them. Because only a hash is stored, the full link shows once at creation, and the active list shows its dates with a Revoke button.
+- **Step 1:** add rate limits for sign-up and login. Set the session cookie to `HttpOnly`, `Secure` in production, and `SameSite=Lax`. Check the `Origin` header on requests that change data.
+- **Step 2:** add `TRUST_PROXY` so rate limits read the real client IP behind the proxy in use. Only the configured proxy is trusted, so clients cannot fake their IP. See [Proxy and client IP](#proxy-and-client-ip).
+- **Final step:** deploy with a hosted PostgreSQL database and complete this README with setup steps and screenshots.
+
+## Build steps
+
+- [x] Step 0: workspace, database migration runner, health route, test runner
+- [x] Step 1: accounts, sessions, validation, rate limits, Origin check, cookie flags, sign-up and login screens
+- [x] Step 2: groups, reusable invite links (members can see and revoke active links), join flow, membership guards, trusted client IP for rate limits
+- [x] Step 3: expenses (add, edit, delete, date, payer, participants), equal split, balances in ₹, transaction for expense and splits, split tests
+- [ ] Step 4: exact and percentage splits, split tests
+- [ ] Step 5: settle-up list and recorded payments, settlement tests
+- [ ] Step 6: responsive and state polish, deployment with hosted PostgreSQL, README with screenshots

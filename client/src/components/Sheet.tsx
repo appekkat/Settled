@@ -30,6 +30,16 @@ export function Sheet({
   children,
 }: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Callbacks and ids live in refs, so the open effect runs only when `open` changes.
+  // A new function from the parent must not re-run the effect and steal focus mid-typing.
+  const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
+  const initialFocusIdRef = useRef(initialFocusId);
+  const fallbackFocusIdRef = useRef(fallbackFocusId);
+  onCloseRef.current = onClose;
+  closeDisabledRef.current = closeDisabled;
+  initialFocusIdRef.current = initialFocusId;
+  fallbackFocusIdRef.current = fallbackFocusId;
 
   useEffect(() => {
     if (!open) return;
@@ -40,16 +50,19 @@ export function Sheet({
     const bodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const initialId = initialFocusIdRef.current;
     const initial =
-      (initialFocusId ? panel.querySelector<HTMLElement>(`#${initialFocusId}`) : null) ??
+      (initialId ? panel.querySelector<HTMLElement>(`#${initialId}`) : null) ??
       panel.querySelector<HTMLElement>(FOCUSABLE) ??
       panel;
     initial.focus({ preventScroll: true });
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        // A dropdown inside the sheet can handle Escape first and stop the event.
+        if (event.defaultPrevented) return;
         event.preventDefault();
-        if (!closeDisabled) onClose();
+        if (!closeDisabledRef.current) onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -83,12 +96,13 @@ export function Sheet({
       requestAnimationFrame(() => {
         if (previous?.isConnected) {
           previous.focus({ preventScroll: true });
-        } else if (fallbackFocusId) {
-          document.getElementById(fallbackFocusId)?.focus({ preventScroll: true });
+        } else {
+          const fallbackId = fallbackFocusIdRef.current;
+          if (fallbackId) document.getElementById(fallbackId)?.focus({ preventScroll: true });
         }
       });
     };
-  }, [open, closeDisabled, initialFocusId, fallbackFocusId, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -98,7 +112,7 @@ export function Sheet({
         className="sheet-backdrop"
         aria-hidden="true"
         onClick={() => {
-          if (!closeDisabled) onClose();
+          if (!closeDisabledRef.current) onCloseRef.current();
         }}
       />
       <div
@@ -117,7 +131,7 @@ export function Sheet({
           <button
             type="button"
             className="text-button sheet-close"
-            onClick={onClose}
+            onClick={() => onCloseRef.current()}
             disabled={closeDisabled}
           >
             Close

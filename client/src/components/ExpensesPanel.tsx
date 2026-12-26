@@ -36,6 +36,7 @@ import {
   parseRupeesToPaise,
 } from '../money';
 import { CoinMascot, type CoinMood } from './CoinMascot';
+import { Dropdown, type DropdownOption } from './Dropdown';
 import { FaceAvatar, memberColorFor } from './FaceAvatar';
 import { HeroCoins, HeroWaves } from './HeroDecor';
 import { RollingMoney } from './RollingMoney';
@@ -93,6 +94,46 @@ function formatDateTime(value: string): string {
     minute: '2-digit',
   });
 }
+
+function SplitMethodIcon({ method }: { method: SplitMethod }) {
+  return (
+    <svg
+      className="dropdown-glyph"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {method === 'equal' && (
+        <path
+          d="M5 8h14M5 12h14M5 16h14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+      )}
+      {method === 'exact' && (
+        <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M9 8h6M9 11h6M9.5 8c4 0 4 5-.5 5l5 4" strokeLinejoin="round" />
+        </g>
+      )}
+      {method === 'percentage' && (
+        <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <circle cx="7.5" cy="7.5" r="2.2" />
+          <circle cx="16.5" cy="16.5" r="2.2" />
+          <path d="M18 6L6 18" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+const SPLIT_METHOD_OPTIONS: DropdownOption[] = [
+  { value: 'equal', label: 'Equal split', icon: <SplitMethodIcon method="equal" /> },
+  { value: 'exact', label: 'Exact amounts', icon: <SplitMethodIcon method="exact" /> },
+  { value: 'percentage', label: 'Percentages', icon: <SplitMethodIcon method="percentage" /> },
+];
 
 function ArrowRight() {
   return (
@@ -630,6 +671,12 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
         ? 'Enter each person’s amount'
         : 'Enter each person’s percentage';
 
+  const memberOptions: DropdownOption[] = group.members.map((member) => ({
+    value: member.id,
+    label: `${member.name}${member.id === user.id ? ' (you)' : ''}`,
+    icon: <FaceAvatar color={colorFor(member.id)} size="xs" />,
+  }));
+
   // The server sends expenses newest date first. Join neighbours with the same date.
   const expenseGroups: { date: string; items: Expense[] }[] = [];
   for (const expense of expenses) {
@@ -1126,37 +1173,24 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                 <div className="form-grid">
                   <div className="field">
                     <label htmlFor="payment-from">From</label>
-                    <select
+                    <Dropdown
                       id="payment-from"
                       value={paymentFrom}
-                      onChange={(event) => {
-                        const nextFrom = event.target.value;
+                      options={memberOptions}
+                      onChange={(nextFrom) => {
                         setPaymentFrom(nextFrom);
                         if (paymentTo === nextFrom) setPaymentTo(defaultPaymentTo(nextFrom));
                       }}
-                    >
-                      {group.members.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.name}
-                          {member.id === user.id ? ' (you)' : ''}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div className="field">
                     <label htmlFor="payment-to">To</label>
-                    <select
+                    <Dropdown
                       id="payment-to"
                       value={paymentTo}
-                      onChange={(event) => setPaymentTo(event.target.value)}
-                    >
-                      {group.members.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.name}
-                          {member.id === user.id ? ' (you)' : ''}
-                        </option>
-                      ))}
-                    </select>
+                      options={memberOptions}
+                      onChange={setPaymentTo}
+                    />
                   </div>
                 </div>
                 <div className="field">
@@ -1380,20 +1414,14 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
           <div className="form-grid">
             <div className="field">
               <label htmlFor="expense-paid-by">Paid by</label>
-              <select
+              <Dropdown
                 id="expense-paid-by"
                 value={paidBy}
-                onChange={(event) => setPaidBy(event.target.value)}
-                aria-invalid={Boolean(fieldErrors.paidBy)}
-                aria-describedby={fieldErrors.paidBy ? 'expense-paid-by-error' : undefined}
-              >
-                {group.members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name}
-                    {member.id === user.id ? ' (you)' : ''}
-                  </option>
-                ))}
-              </select>
+                options={memberOptions}
+                onChange={setPaidBy}
+                invalid={Boolean(fieldErrors.paidBy)}
+                describedBy={fieldErrors.paidBy ? 'expense-paid-by-error' : undefined}
+              />
               {fieldErrors.paidBy && (
                 <p id="expense-paid-by-error" className="field-error">
                   {fieldErrors.paidBy}
@@ -1403,22 +1431,19 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
             <div className="field">
               <label htmlFor="expense-split-method">Split method</label>
-              <select
+              <Dropdown
                 id="expense-split-method"
                 value={splitMethod}
-                onChange={(event) => {
-                  setSplitMethod(event.target.value as SplitMethod);
+                options={SPLIT_METHOD_OPTIONS}
+                onChange={(next) => {
+                  setSplitMethod(next as SplitMethod);
                   setFieldErrors({});
                 }}
-                aria-invalid={Boolean(fieldErrors.splitMethod)}
-                aria-describedby={
+                invalid={Boolean(fieldErrors.splitMethod)}
+                describedBy={
                   fieldErrors.splitMethod ? 'expense-split-method-error' : undefined
                 }
-              >
-                <option value="equal">Equal split</option>
-                <option value="exact">Exact amounts</option>
-                <option value="percentage">Percentages</option>
-              </select>
+              />
               {fieldErrors.splitMethod && (
                 <p id="expense-split-method-error" className="field-error">
                   {fieldErrors.splitMethod}

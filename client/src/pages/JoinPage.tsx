@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, acceptInvite, fetchInvitePreview, type InvitePreview } from '../api';
+import { CoinMascot, type CoinMood } from '../components/CoinMascot';
+import { HeroCoins, HeroWaves } from '../components/HeroDecor';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { Brand, ButtonProgress, SkeletonRows } from '../components/ui';
 import { Link } from '../router';
@@ -79,92 +81,104 @@ export function JoinPage({ token, navigate, onSessionExpired }: JoinPageProps) {
     }
   }
 
+  const heading =
+    status === 'loading'
+      ? 'Group invite'
+      : status === 'invalid'
+        ? 'Invite link not valid'
+        : status === 'error'
+          ? 'Cannot check this invite'
+          : preview
+            ? `Join ${preview.groupName}`
+            : 'Group invite';
+  const mood: CoinMood = status === 'invalid' ? 'asleep' : status === 'error' ? 'worried' : 'wave';
+
   return (
-    <main className="page" id="main-content" tabIndex={-1}>
+    <main className="page auth-page" id="main-content" tabIndex={-1}>
       <section
-        className="auth-sheet"
-        aria-labelledby={status === 'loading' ? undefined : 'join-title'}
+        className="auth-card"
+        aria-labelledby="join-title"
         aria-busy={status === 'loading' || undefined}
       >
-        <div className="auth-top">
-          <Brand />
-          <ThemeToggle />
-        </div>
-
-        {status === 'loading' && (
-          <>
-            <h1 id="join-title" className="title">
-              Group invite
-            </h1>
-            <SkeletonRows rows={3} label="Checking this invite link…" />
-          </>
-        )}
-
-        {status === 'invalid' && (
-          <>
-            <h1 id="join-title" className="title">
-              Invite link not valid
-            </h1>
-            <p className="lead">
-              This invite link has expired or was revoked. Ask a group member for a new link.
-            </p>
-            <Link
-              to="/groups"
-              navigate={navigate}
-              className="button-primary button-link"
-            >
-              Go to your groups
-            </Link>
-          </>
-        )}
-
-        {status === 'error' && (
-          <>
-            <h1 id="join-title" className="title">
-              Cannot check this invite
-            </h1>
-            <p className="form-error" role="alert">
-              {errorMessage || 'Something went wrong. Try again.'}
-            </p>
-            <div className="error-help">
-              <button type="button" className="button-primary" onClick={() => load()}>
-                Try again
-              </button>
+        <header className="auth-hero">
+          <HeroCoins />
+          <div className="auth-top">
+            <Brand className="brand-on-hero" />
+            <ThemeToggle className="theme-toggle-on-hero" />
+          </div>
+          <div className="auth-hero-main">
+            <div className="auth-hero-copy">
+              <h1 id="join-title" className="title">
+                {heading}
+              </h1>
+              {status === 'ready' && preview && (
+                <p className="lead">
+                  You were invited to join this group. Join to see its members and start sharing
+                  costs.
+                </p>
+              )}
+              {status === 'invalid' && (
+                <p className="lead">
+                  This invite link has expired or was revoked. Ask a group member for a new link.
+                </p>
+              )}
             </div>
-          </>
-        )}
+            <CoinMascot mood={mood} className="auth-mascot" />
+          </div>
+          <HeroWaves fill="var(--raised)" />
+        </header>
 
-        {status === 'ready' && preview && (
-          <>
-            <h1 id="join-title" className="title">
-              Join {preview.groupName}
-            </h1>
-            <p className="lead">
-              You were invited to join this group. Join to see its members and start sharing
-              costs.
-            </p>
-            {joinError && (
-              <p className="form-error" role="alert">
-                {joinError}
-              </p>
-            )}
+        <div className="auth-body">
+          {status === 'loading' && (
+            <SkeletonRows rows={3} label="Checking this invite link…" />
+          )}
+
+          {status === 'invalid' && (
             <div className="button-stack">
-              <button
-                type="button"
-                className="button-primary"
-                onClick={handleJoin}
-                disabled={joining}
-                aria-busy={joining || undefined}
-              >
-                {joining && <ButtonProgress />}
-                <span className="button-label">{joining ? 'Joining…' : 'Join group'}</span>
-              </button>
-              <Link to="/groups" navigate={navigate} className="button-secondary button-link">
-                Not now
+              <Link to="/groups" navigate={navigate} className="button-primary button-link">
+                Go to your groups
               </Link>
             </div>
-          </>
-        )}
+          )}
+
+          {status === 'error' && (
+            <>
+              <p className="form-error" role="alert">
+                {errorMessage || 'Something went wrong. Try again.'}
+              </p>
+              <div className="error-help">
+                <button type="button" className="button-primary" onClick={() => load()}>
+                  Try again
+                </button>
+              </div>
+            </>
+          )}
+
+          {status === 'ready' && preview && (
+            <>
+              {joinError && (
+                <p className="form-error" role="alert">
+                  {joinError}
+                </p>
+              )}
+              <div className="button-stack">
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={handleJoin}
+                  disabled={joining}
+                  aria-busy={joining || undefined}
+                >
+                  {joining && <ButtonProgress />}
+                  <span className="button-label">{joining ? 'Joining…' : 'Join group'}</span>
+                </button>
+                <Link to="/groups" navigate={navigate} className="button-secondary button-link">
+                  Not now
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
       </section>
     </main>
   );

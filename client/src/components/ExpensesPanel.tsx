@@ -37,6 +37,7 @@ import {
 } from '../money';
 import { CoinMascot, type CoinMood } from './CoinMascot';
 import { FaceAvatar, memberColorFor } from './FaceAvatar';
+import { HeroCoins, HeroWaves } from './HeroDecor';
 import { RollingMoney } from './RollingMoney';
 import { Sheet } from './Sheet';
 import { ButtonProgress, DrawnCheck, SkeletonRows } from './ui';
@@ -91,23 +92,6 @@ function formatDateTime(value: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
-}
-
-function TornEdge() {
-  return (
-    <svg
-      className="torn-edge"
-      viewBox="0 0 1440 48"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        fill="currentColor"
-        d="M0 14 C 48 4 96 4 144 14 C 192 24 240 30 288 20 C 336 10 384 2 432 10 C 480 18 528 30 576 26 C 624 22 672 6 720 8 C 768 10 816 28 864 26 C 912 24 960 6 1008 8 C 1056 10 1104 28 1152 24 C 1200 20 1248 4 1296 8 C 1344 12 1392 22 1440 10 L1440 48 L0 48 Z"
-      />
-    </svg>
-  );
 }
 
 function ArrowRight() {
@@ -679,6 +663,27 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
     else if (transfers.length === 0) mascotMood = 'celebrating';
   }
 
+  let totalSpend = 0;
+  let myShare = 0;
+  const paidByMember = new Map<string, number>();
+  for (const member of group.members) paidByMember.set(member.id, 0);
+  for (const expense of expenses) {
+    totalSpend += expense.amountPaise;
+    const mine = expense.splits.find((split) => split.userId === user.id);
+    if (mine) myShare += mine.sharePaise;
+    paidByMember.set(expense.paidBy, (paidByMember.get(expense.paidBy) ?? 0) + expense.amountPaise);
+  }
+  const paidRows = group.members.map((member) => ({
+    member,
+    paid: paidByMember.get(member.id) ?? 0,
+  }));
+  const paidSummary = `Who paid how much: ${
+    paidRows
+      .filter((row) => row.paid > 0)
+      .map((row) => `${row.member.name} ${formatPaise(row.paid)}`)
+      .join(', ') || 'no expenses yet'
+  }.`;
+
   function balanceTextFor(net: number): string {
     if (net > 0) return `Gets back ${formatPaise(net)}`;
     if (net < 0) return `Owes ${formatPaise(-net)}`;
@@ -694,7 +699,9 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
   return (
     <>
+      <div className="hero-stack">
       <header className="group-hero">
+        <HeroCoins />
         <div className="group-hero-top">
           <div className="group-hero-id">
             <h1 id="group-title" className="group-hero-title">
@@ -746,8 +753,9 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
             </button>
           ))}
         </div>
-        <TornEdge />
       </header>
+      <HeroWaves />
+      </div>
 
       {tab === 'expenses' && (
         <div
@@ -756,6 +764,57 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
           aria-labelledby="tab-expenses"
           className="tab-panel"
         >
+          {status === 'ready' && hasExpenses && (
+            <section className="tab-section panel-card spend-card" aria-labelledby="spend-title">
+              <h2 id="spend-title" className="sr-only">
+                Group spending
+              </h2>
+              <div className="spend-stats">
+                <div className="spend-stat">
+                  <span className="spend-label">Total spend</span>
+                  <span className="spend-figure money">{formatPaise(totalSpend)}</span>
+                </div>
+                <div className="spend-stat">
+                  <span className="spend-label">My share</span>
+                  <span className="spend-figure money">{formatPaise(myShare)}</span>
+                </div>
+              </div>
+              <div className="paid-block">
+                <p className="paid-title">Who paid how much</p>
+                <div className="paid-bar" role="img" aria-label={paidSummary}>
+                  {paidRows
+                    .filter((row) => row.paid > 0)
+                    .map((row) => (
+                      <span
+                        key={row.member.id}
+                        className="paid-seg"
+                        style={{
+                          flexGrow: row.paid,
+                          background: colorFor(row.member.id),
+                        }}
+                      />
+                    ))}
+                </div>
+                <ul className="paid-legend">
+                  {paidRows.map((row) => (
+                    <li key={row.member.id} className="paid-legend-item">
+                      <span
+                        className="paid-dot"
+                        style={{ background: colorFor(row.member.id) }}
+                        aria-hidden="true"
+                      />
+                      <span className="paid-name">
+                        {row.member.name}
+                        {row.member.id === user.id ? ' (you)' : ''}
+                      </span>
+                      <span className="paid-amount money">{formatPaise(row.paid)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
+
           <section
             className="tab-section"
             aria-labelledby="expenses-title"
@@ -916,6 +975,10 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                     </ul>
                   </div>
                 ))}
+                <div className="list-end">
+                  <CoinMascot mood="wave" />
+                  <p className="list-end-line">That's the whole list. All caught up.</p>
+                </div>
               </div>
             )}
           </section>
@@ -990,7 +1053,9 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
               </div>
             )}
             {status === 'ready' && transfers.length > 0 && (
-              <div className="settle-receipt">
+              <>
+                <div className="receipt-wrap">
+                <div className="settle-receipt">
                 <ul className="receipt-list">
                   {transfers.map((transfer, index) => (
                     <li
@@ -1032,7 +1097,13 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                     </li>
                   ))}
                 </ul>
-              </div>
+                </div>
+                </div>
+                <div className="list-end">
+                  <CoinMascot mood="wave" />
+                  <p className="list-end-line">Pay these and you are all even.</p>
+                </div>
+              </>
             )}
           </section>
 
@@ -1123,9 +1194,13 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
             <h3 className="subheading">Payment history</h3>
             {status === 'ready' && payments.length === 0 && (
-              <p className="empty-note">No payments recorded yet.</p>
+              <div className="list-end list-end-snug">
+                <CoinMascot mood="asleep" />
+                <p className="list-end-line">No payments recorded yet.</p>
+              </div>
             )}
             {status === 'ready' && payments.length > 0 && (
+              <>
               <ul className="payment-list">
                 {payments.map((payment) => (
                   <li key={payment.id} className="payment-row">
@@ -1147,6 +1222,11 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                   </li>
                 ))}
               </ul>
+              <div className="list-end">
+                <CoinMascot mood="wave" />
+                <p className="list-end-line">That's all the payments.</p>
+              </div>
+              </>
             )}
           </section>
         </div>
@@ -1198,23 +1278,29 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
       )}
 
       {tab === 'expenses' && status === 'ready' && (
-        <button
-          type="button"
-          id="add-expense-button"
-          className="fab"
-          onClick={openAddForm}
-        >
-          <svg className="fab-plus" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path
-              d="M12 4v16M4 12h16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="fab-label">Add expense</span>
-        </button>
+        <div className="add-dock">
+          <button
+            type="button"
+            id="add-expense-button"
+            className={`add-action${formOpen ? ' is-open' : ''}`}
+            aria-haspopup="dialog"
+            aria-expanded={formOpen}
+            onClick={openAddForm}
+          >
+            <span className="add-action-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path
+                  d="M12 4v16M4 12h16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
+            <span className="add-action-label">Add expense</span>
+          </button>
+        </div>
       )}
 
       <Sheet

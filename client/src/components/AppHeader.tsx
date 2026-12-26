@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ApiError, logout, type User } from '../api';
 import { ThemeToggle } from './ThemeToggle';
+import { Brand } from './ui';
 
 interface AppHeaderProps {
   user: User;
@@ -30,7 +31,7 @@ export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
         Skip to main content
       </a>
       <header className="topbar">
-        <span className="topbar-title">Settled</span>
+        <Brand className="topbar-brand" />
         <div className="topbar-account">
           <ThemeToggle />
           <span className="topbar-name" title={user.name}>

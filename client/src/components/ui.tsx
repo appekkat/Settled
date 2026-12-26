@@ -1,3 +1,5 @@
+import { MascotHead } from './CoinMascot';
+
 /** Drawn tick for "All settled up". The stroke draws itself in unless motion is reduced. */
 export function DrawnCheck() {
   return (
@@ -20,15 +22,13 @@ export function ButtonProgress() {
   return <span className="button-progress" aria-hidden="true" />;
 }
 
-/** Wordmark used on the sign-in, sign-up and invite screens. */
-export function Brand() {
+/** Logo: the coin mascot head next to "Settled" in Baloo 2. It hops and flips once on load and on hover. */
+export function Brand({ className }: { className?: string }) {
   return (
-    <div className="brand">
-      <span className="brand-mark" aria-hidden="true">
-        ₹
-      </span>
-      <p className="eyebrow">Settled</p>
-    </div>
+    <span className={`brand${className ? ` ${className}` : ''}`}>
+      <MascotHead className="brand-head" />
+      <span className="brand-word">Settled</span>
+    </span>
   );
 }
 

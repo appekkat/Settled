@@ -6,16 +6,46 @@ Settled is a mobile-first web app for splitting group costs in Indian rupees and
 
 ## Screenshots
 
-These screenshots show the group page on a desktop, the group page on a phone, and the groups list. They use demo data.
+These screenshots use demo data. They show the app in light mode and dark mode, on a phone (390 px wide) and on a desktop (1440 px wide).
+
+**Group page, desktop:**
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/desktop-group.png" alt="Desktop group page with balances, add expense form, expenses, settle up, payments, invite links, and members" width="720"></td>
-    <td><img src="docs/screenshots/mobile-group.png" alt="Phone group page with the group name, balances, and the start of the add expense form" width="260"></td>
+    <td><img src="docs/screenshots/desktop-group.png" alt="Desktop group page in light mode with the Goa Trip header, big balance, spending card, expense list, balances, and round Add expense button" width="440"></td>
+    <td><img src="docs/screenshots/desktop-group-settle.png" alt="Desktop Settle up tab in light mode with suggested payments and the record payment form" width="440"></td>
+    <td><img src="docs/screenshots/desktop-group-dark.png" alt="Desktop group page in dark mode with raised cards and a faint top highlight" width="440"></td>
   </tr>
 </table>
 
-![Groups page with the list of groups](docs/screenshots/groups.png)
+**Group page, phone:**
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/mobile-group.png" alt="Phone group page with the emerald header, worried mascot, balance, and tabs" width="230"></td>
+    <td><img src="docs/screenshots/mobile-group-settle.png" alt="Phone Settle up tab with a receipt of suggested payments and a waving mascot at the end" width="230"></td>
+    <td><img src="docs/screenshots/mobile-group-dark.png" alt="Phone group page in dark mode" width="230"></td>
+    <td><img src="docs/screenshots/mobile-group-expenses.png" alt="Phone expense list with one expense open and members asking who owes what" width="230"></td>
+    <td><img src="docs/screenshots/mobile-add-expense.png" alt="Phone Add expense bottom sheet with the plus sign turned into a cross" width="230"></td>
+  </tr>
+</table>
+
+**Groups, sign-in, sign-up, and invite:**
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/groups.png" alt="Desktop groups page with the Your groups header, celebrating mascot, and group cards" width="440"></td>
+    <td><img src="docs/screenshots/mobile-groups.png" alt="Phone groups page with group cards" width="150"></td>
+    <td><img src="docs/screenshots/auth-login.png" alt="Phone sign-in page with the waving mascot and the Settled logo" width="150"></td>
+    <td><img src="docs/screenshots/auth-login-dark.png" alt="Phone sign-in page in dark mode" width="150"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/auth-signup.png" alt="Desktop sign-up page with the celebrating mascot" width="440"></td>
+    <td><img src="docs/screenshots/join-invite.png" alt="Phone invite page that asks to join a group" width="150"></td>
+    <td><img src="docs/screenshots/group-empty.png" alt="Phone empty group with a sleeping mascot" width="150"></td>
+    <td><img src="docs/screenshots/group-settled.png" alt="Phone settled group with a celebrating mascot" width="150"></td>
+  </tr>
+</table>
 
 ## Requirements
 
@@ -198,13 +228,19 @@ Step 6 makes the app easy to use on a phone and on a desktop, adds clear empty, 
 
 Layout:
 
-- On a phone (narrow screen), the group page is one column. Cards stack in this order: group name, balances, add an expense, expenses, settle up, payments, active invite links, members. There is no horizontal scroll at 390 px wide.
-- On a wide screen (960 px or more), the group page uses two columns. The group name, back link, and error or loading cards span the full width. The top bar aligns with the wider two-column content.
-- Main reading width is 46 rem on other pages. Buttons and links have a target of at least 44 px in height on touch screens.
+- On a phone (narrow screen), the group page is one column. It starts with a group header: group name, member count, your balance, and tabs for **Expenses**, **Settle up**, and **Members**. Under the header is the spending card (total spend, my share, and who paid how much). On the **Expenses** tab, the expense list and **Balances** stack in one column. **Add expense** sits in a fixed bottom bar, so it never covers amounts or card controls. There is no horizontal scroll at 390 px wide.
+- On a wide screen (1000 px or more), the group page is wider (76 rem). The header and spending card span the full width. The **Expenses** tab has two columns: expenses on the left and balances on the right. **Add expense** is a round button in the right gutter, clear of the cards. The groups page and the top bar are 52 rem wide.
+- Main reading width is 46 rem on sign-in, sign-up, join, and other single-column pages. Buttons and links have a target of at least 44 px in height on touch screens.
+
+Design:
+
+- The mascot is a gold coin with an emerald scarf. It waves on sign-in and invite pages, looks worried when you owe, sleeps on empty lists, and celebrates when a group is settled. The mascot head is the logo and the favicon. It bounces and flips once on load and on hover.
+- Cards have soft dark-emerald shadows and thin outlines, in three depths: low for expense cards, medium for the header and receipts, and high for **Add expense** and the sheet. The header shadow follows the wavy edge. Dark mode uses lighter raised cards with a faint top highlight. Page backgrounds have a faint coin pattern in both modes.
+- Motion is short (150–250 ms): hover lift with a deeper shadow, press squash, tab pill slide, member avatars fan out when an expense opens, and the plus sign turns when **Add expense** opens the form. Touch screens have no hover effects. With reduced motion turned on, animations and transitions turn off. Focus rings stay visible.
 
 Empty, loading, and error states:
 
-- A group with no expenses shows **"No expenses yet. Add one to see who owes what."** in **Balances**, **"No expenses yet."** in **Expenses**, **"All settled up."** in **Settle up**, and **"No payments recorded yet."** under **Payment history**.
+- A group with no expenses shows **"Your balance ₹0.00"** in the header, **"No expenses yet. Tap Add expense to start."** in **Expenses**, **"All settled up."** in **Settle up**, and **"No payments recorded yet."** under **Payment history**. Lists end with a small mascot and a friendly line.
 - While data loads, the page shows **"Checking your session…"**, then **"Loading expenses and balances…"**, **"Loading the settle-up list…"**, and **"Loading payments…"** with a status role.
 - If the server cannot be reached, **Balances** shows an error message with a **Try again** button. **Expenses** and **Settle up** say they could not load and point to **Try again**. Clicking **Try again** loads the data again.
 - A missing or private group shows a **Group not found** card with a link back to your groups. A missing page shows a **Page not found** card.
@@ -215,7 +251,7 @@ Accessibility checks (done with browser inspection and keyboard tests):
 - A **Skip to main content** link is the first focusable item. When focused, it is visible at the top left. Pressing Enter moves focus to `<main>`.
 - Every input, select, and checkbox has a visible label. Every button has text or an `aria-label` that says what it does (for example **Edit Beach shack dinner**, **Delete Beach shack dinner**, **Use payment from Chitra Nair to Asha Rao**). The **Revoke** buttons name the link they revoke.
 - Form errors use `aria-invalid="true"` and `aria-describedby` to link the field to its error text. Error messages use `role="alert"`.
-- Focus outlines stay visible, and text uses dark colours on light backgrounds for contrast.
+- Focus outlines stay visible. Text and controls meet WCAG AA contrast in light mode and in dark mode (checked in the browser).
 - The browser tab title is **Settled**.
 
 Default date check:

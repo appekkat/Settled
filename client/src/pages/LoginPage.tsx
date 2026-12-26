@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, login, type User } from '../api';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { Brand, ButtonProgress } from '../components/ui';
 import { Link } from '../router';
 
 interface LoginPageProps {
@@ -38,12 +40,10 @@ export function LoginPage({ onAuthenticated, navigate, nextPath }: LoginPageProp
 
   return (
     <main className="page" id="main-content" tabIndex={-1}>
-      <section className="card" aria-labelledby="login-title">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            ₹
-          </span>
-          <p className="eyebrow">Settled</p>
+      <section className="auth-sheet" aria-labelledby="login-title">
+        <div className="auth-top">
+          <Brand />
+          <ThemeToggle />
         </div>
 
         <h1 id="login-title" className="title">
@@ -55,7 +55,7 @@ export function LoginPage({ onAuthenticated, navigate, nextPath }: LoginPageProp
             : 'Sign in to see your groups and shared costs.'}
         </p>
 
-        <form className="form" onSubmit={handleSubmit}>
+        <form className="form auth-form" onSubmit={handleSubmit}>
           {formError && (
             <p className="form-error" role="alert">
               {formError}
@@ -104,8 +104,14 @@ export function LoginPage({ onAuthenticated, navigate, nextPath }: LoginPageProp
             )}
           </div>
 
-          <button type="submit" className="button-primary" disabled={submitting}>
-            {submitting ? 'Signing in…' : 'Sign in'}
+          <button
+            type="submit"
+            className="button-primary"
+            disabled={submitting}
+            aria-busy={submitting || undefined}
+          >
+            {submitting && <ButtonProgress />}
+            <span className="button-label">{submitting ? 'Signing in…' : 'Sign in'}</span>
           </button>
         </form>
 

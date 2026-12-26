@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchCurrentUser, type User } from './api';
+import { ThemeToggle } from './components/ThemeToggle';
+import { Brand, SkeletonRows } from './components/ui';
 import { GroupPage } from './pages/GroupPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { JoinPage } from './pages/JoinPage';
@@ -28,17 +30,6 @@ function safeNext(search: string): string | null {
   if (!next) return null;
   const match = /^\/join\/([A-Za-z0-9_-]+)$/.exec(next);
   return match ? next : null;
-}
-
-function Brand() {
-  return (
-    <div className="brand">
-      <span className="brand-mark" aria-hidden="true">
-        ₹
-      </span>
-      <p className="eyebrow">Settled</p>
-    </div>
-  );
 }
 
 export default function App() {
@@ -108,12 +99,12 @@ export default function App() {
   if (session.status === 'loading') {
     return (
       <main className="page" id="main-content" tabIndex={-1}>
-        <section className="card" aria-live="polite" aria-busy="true">
-          <Brand />
-          <div className="status status-checking" role="status">
-            <span className="status-dot" aria-hidden="true" />
-            <span>Checking your session…</span>
+        <section className="auth-sheet" aria-busy="true">
+          <div className="auth-top">
+            <Brand />
+            <ThemeToggle />
           </div>
+          <SkeletonRows rows={3} label="Checking your session…" />
         </section>
       </main>
     );
@@ -122,18 +113,20 @@ export default function App() {
   if (session.status === 'error') {
     return (
       <main className="page" id="main-content" tabIndex={-1}>
-        <section className="card" aria-labelledby="app-title">
-          <Brand />
+        <section className="auth-sheet" aria-labelledby="app-title">
+          <div className="auth-top">
+            <Brand />
+            <ThemeToggle />
+          </div>
           <h1 id="app-title" className="title">
             Problem reaching Settled
           </h1>
           <p className="lead">The server did not answer. Check your connection and try again.</p>
-          <div className="status status-unavailable" role="alert">
-            <span className="status-dot" aria-hidden="true" />
-            <span>Cannot reach the server or database.</span>
-          </div>
+          <p className="form-error" role="alert">
+            Cannot reach the server or database.
+          </p>
           <div className="error-help">
-            <button type="button" onClick={() => loadSession()}>
+            <button type="button" className="button-primary" onClick={() => loadSession()}>
               Try again
             </button>
           </div>

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, acceptInvite, fetchInvitePreview, type InvitePreview } from '../api';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { Brand, ButtonProgress, SkeletonRows } from '../components/ui';
 import { Link } from '../router';
 
 interface JoinPageProps {
@@ -79,19 +81,23 @@ export function JoinPage({ token, navigate, onSessionExpired }: JoinPageProps) {
 
   return (
     <main className="page" id="main-content" tabIndex={-1}>
-      <section className="card" aria-labelledby="join-title">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            ₹
-          </span>
-          <p className="eyebrow">Group invite</p>
+      <section
+        className="auth-sheet"
+        aria-labelledby={status === 'loading' ? undefined : 'join-title'}
+        aria-busy={status === 'loading' || undefined}
+      >
+        <div className="auth-top">
+          <Brand />
+          <ThemeToggle />
         </div>
 
         {status === 'loading' && (
-          <div className="status status-checking" role="status">
-            <span className="status-dot" aria-hidden="true" />
-            <span>Checking this invite link…</span>
-          </div>
+          <>
+            <h1 id="join-title" className="title">
+              Group invite
+            </h1>
+            <SkeletonRows rows={3} label="Checking this invite link…" />
+          </>
         )}
 
         {status === 'invalid' && (
@@ -102,7 +108,11 @@ export function JoinPage({ token, navigate, onSessionExpired }: JoinPageProps) {
             <p className="lead">
               This invite link has expired or was revoked. Ask a group member for a new link.
             </p>
-            <Link to="/groups" navigate={navigate} className="button-primary button-link">
+            <Link
+              to="/groups"
+              navigate={navigate}
+              className="button-primary button-link"
+            >
               Go to your groups
             </Link>
           </>
@@ -116,9 +126,11 @@ export function JoinPage({ token, navigate, onSessionExpired }: JoinPageProps) {
             <p className="form-error" role="alert">
               {errorMessage || 'Something went wrong. Try again.'}
             </p>
-            <button type="button" className="button-primary error-retry" onClick={() => load()}>
-              Try again
-            </button>
+            <div className="error-help">
+              <button type="button" className="button-primary" onClick={() => load()}>
+                Try again
+              </button>
+            </div>
           </>
         )}
 
@@ -142,8 +154,10 @@ export function JoinPage({ token, navigate, onSessionExpired }: JoinPageProps) {
                 className="button-primary"
                 onClick={handleJoin}
                 disabled={joining}
+                aria-busy={joining || undefined}
               >
-                {joining ? 'Joining…' : 'Join group'}
+                {joining && <ButtonProgress />}
+                <span className="button-label">{joining ? 'Joining…' : 'Join group'}</span>
               </button>
               <Link to="/groups" navigate={navigate} className="button-secondary button-link">
                 Not now

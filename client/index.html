@@ -4,12 +4,30 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f9f6" />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
       content="Settled helps groups split costs in rupees and settle up fairly."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Settled</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('settled-theme');
+          var dark =
+            saved === 'dark' ||
+            ((saved !== 'light' || !saved) &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

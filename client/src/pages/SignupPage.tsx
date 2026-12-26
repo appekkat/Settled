@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, signup, type User } from '../api';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { Brand, ButtonProgress } from '../components/ui';
 import { Link } from '../router';
 
 interface SignupPageProps {
@@ -39,12 +41,10 @@ export function SignupPage({ onAuthenticated, navigate, nextPath }: SignupPagePr
 
   return (
     <main className="page" id="main-content" tabIndex={-1}>
-      <section className="card" aria-labelledby="signup-title">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            ₹
-          </span>
-          <p className="eyebrow">Settled</p>
+      <section className="auth-sheet" aria-labelledby="signup-title">
+        <div className="auth-top">
+          <Brand />
+          <ThemeToggle />
         </div>
 
         <h1 id="signup-title" className="title">
@@ -56,7 +56,7 @@ export function SignupPage({ onAuthenticated, navigate, nextPath }: SignupPagePr
             : 'Split group costs in rupees. Keep every paisa in balance.'}
         </p>
 
-        <form className="form" onSubmit={handleSubmit}>
+        <form className="form auth-form" onSubmit={handleSubmit}>
           {formError && (
             <p className="form-error" role="alert">
               {formError}
@@ -133,8 +133,14 @@ export function SignupPage({ onAuthenticated, navigate, nextPath }: SignupPagePr
             )}
           </div>
 
-          <button type="submit" className="button-primary" disabled={submitting}>
-            {submitting ? 'Creating account…' : 'Create account'}
+          <button
+            type="submit"
+            className="button-primary"
+            disabled={submitting}
+            aria-busy={submitting || undefined}
+          >
+            {submitting && <ButtonProgress />}
+            <span className="button-label">{submitting ? 'Creating account…' : 'Create account'}</span>
           </button>
         </form>
 

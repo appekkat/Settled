@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError, createGroup, fetchGroups, type GroupSummary, type User } from '../api';
 import { AppHeader } from '../components/AppHeader';
+import { ButtonProgress, SkeletonRows } from '../components/ui';
 import { Link } from '../router';
 
 interface GroupsPageProps {
@@ -52,6 +53,13 @@ export function GroupsPage({
 
   useEffect(() => loadGroups(), [loadGroups]);
 
+  function closeForm() {
+    setShowForm(false);
+    setName('');
+    setNameError('');
+    setFormError('');
+  }
+
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
@@ -80,88 +88,91 @@ export function GroupsPage({
   const hasGroups = groups !== null && groups.length > 0;
 
   return (
-    <div className="app-page">
+    <div className="app-page ledger-page">
       <AppHeader user={user} onLoggedOut={onLoggedOut} />
-      <main className="app-content" id="main-content" tabIndex={-1}>
-        <section className="card" aria-labelledby="groups-title">
-          <p className="eyebrow">Groups</p>
+      <main className="ledger" id="main-content" tabIndex={-1}>
+        <header className="group-head">
           <div className="section-head">
-            <h1 id="groups-title" className="title">
-              Your groups
-            </h1>
-            {hasGroups && (
-              <button
-                type="button"
-                className="button-primary button-inline"
-                onClick={() => setShowForm((open) => !open)}
-                aria-expanded={showForm}
-              >
-                {showForm ? 'Close' : 'New group'}
-              </button>
-            )}
-          </div>
-          <p className="lead lead-tight">Share costs with friends, family, or trip mates.</p>
-
-          {showForm && (
-            <form className="form" onSubmit={handleCreate} aria-label="Create a group">
-              {formError && (
-                <p className="form-error" role="alert">
-                  {formError}
-                </p>
-              )}
-              <div className="field">
-                <label htmlFor="group-name">Group name</label>
-                <input
-                  id="group-name"
-                  name="name"
-                  type="text"
-                  required
-                  maxLength={80}
-                  placeholder="Goa Trip"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  aria-invalid={nameError ? true : undefined}
-                  aria-describedby={nameError ? 'group-name-error' : undefined}
-                />
-                {nameError && (
-                  <p className="field-error" id="group-name-error">
-                    {nameError}
-                  </p>
-                )}
-              </div>
-              <button type="submit" className="button-primary" disabled={submitting}>
-                {submitting ? 'Creating group…' : 'Create group'}
-              </button>
-            </form>
-          )}
-
-          {!showForm && groups !== null && groups.length === 0 && (
-            <div className="empty-state">
-              <p className="card-text">
-                No groups yet. Create your first group, then invite people with a link.
-              </p>
+            <div>
+              <h1 id="groups-title" className="group-title">
+                Your groups
+              </h1>
+              <p className="group-meta">Share costs with friends, family, or trip mates.</p>
+            </div>
+            {hasGroups && !showForm && (
               <button
                 type="button"
                 className="button-primary"
                 onClick={() => setShowForm(true)}
+                aria-expanded={false}
               >
-                Create a group
+                New group
+              </button>
+            )}
+            {hasGroups && showForm && (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={closeForm}
+                aria-expanded={true}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </header>
+
+        {showForm && (
+          <form className="ledger-form groups-form" onSubmit={handleCreate} aria-label="Create a group" noValidate>
+            {formError && (
+              <p className="form-error" role="alert">
+                {formError}
+              </p>
+            )}
+            <div className="field">
+              <label htmlFor="group-name">Group name</label>
+              <input
+                id="group-name"
+                name="name"
+                type="text"
+                required
+                maxLength={80}
+                placeholder="Goa Trip"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? 'group-name-error' : undefined}
+              />
+              {nameError && (
+                <p className="field-error" id="group-name-error">
+                  {nameError}
+                </p>
+              )}
+            </div>
+            <div className="form-actions">
+              <button
+                type="submit"
+                className="button-primary"
+                disabled={submitting}
+                aria-busy={submitting || undefined}
+              >
+                {submitting && <ButtonProgress />}
+                <span className="button-label">
+                  {submitting ? 'Creating group…' : 'Create group'}
+                </span>
               </button>
             </div>
-          )}
-        </section>
+          </form>
+        )}
 
         {groups === null && !loadError && (
-          <section className="card" aria-live="polite">
-            <div className="status status-checking" role="status">
-              <span className="status-dot" aria-hidden="true" />
-              <span>Loading your groups…</span>
-            </div>
+          <section className="ledger-section" aria-label="Loading your groups">
+            <SkeletonRows rows={4} label="Loading your groups…" />
           </section>
         )}
 
         {loadError && (
-          <section className="card">
+          <section className="ledger-section">
             <p className="form-error" role="alert">
               {loadError}
             </p>
@@ -171,15 +182,29 @@ export function GroupsPage({
           </section>
         )}
 
+        {!showForm && groups !== null && groups.length === 0 && (
+          <section className="ledger-section empty-groups" aria-label="No groups yet">
+            <p className="section-note">
+              No groups yet. Create your first group, then invite people with a link.
+            </p>
+            <button type="button" className="button-primary" onClick={() => setShowForm(true)}>
+              Create a group
+            </button>
+          </section>
+        )}
+
         {hasGroups && (
-          <section aria-label="Your groups list">
-            <ul className="list">
+          <section className="ledger-section groups-list-section" aria-label="Your groups list">
+            <ul className="ledger-rows group-list">
               {groups.map((group) => (
-                <li key={group.id}>
-                  <Link to={`/groups/${group.id}`} navigate={navigate} className="list-card">
-                    <span className="list-card-title">{group.name}</span>
-                    <span className="list-card-meta">
+                <li key={group.id} className="ledger-row group-row">
+                  <Link to={`/groups/${group.id}`} navigate={navigate} className="group-link">
+                    <span className="group-link-title">{group.name}</span>
+                    <span className="group-link-meta">
                       {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
+                      <span className="group-link-arrow" aria-hidden="true">
+                        →
+                      </span>
                     </span>
                   </Link>
                 </li>

@@ -12,8 +12,8 @@ import {
 export type Theme = 'light' | 'dark';
 
 const STORAGE_KEY = 'settled-theme';
-const THEME_COLOR_LIGHT = '#f7f9f6';
-const THEME_COLOR_DARK = '#121826';
+const THEME_COLOR_LIGHT = '#eff6ee';
+const THEME_COLOR_DARK = '#041c15';
 
 function readStored(): Theme | null {
   try {

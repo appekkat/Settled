@@ -35,6 +35,8 @@ import {
   parsePercentToBasisPoints,
   parseRupeesToPaise,
 } from '../money';
+import { CoinMascot, type CoinMood } from './CoinMascot';
+import { FaceAvatar, memberColorFor } from './FaceAvatar';
 import { RollingMoney } from './RollingMoney';
 import { Sheet } from './Sheet';
 import { ButtonProgress, DrawnCheck, SkeletonRows } from './ui';
@@ -89,6 +91,63 @@ function formatDateTime(value: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function TornEdge() {
+  return (
+    <svg
+      className="torn-edge"
+      viewBox="0 0 1440 48"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        fill="currentColor"
+        d="M0 14 C 48 4 96 4 144 14 C 192 24 240 30 288 20 C 336 10 384 2 432 10 C 480 18 528 30 576 26 C 624 22 672 6 720 8 C 768 10 816 28 864 26 C 912 24 960 6 1008 8 C 1056 10 1104 28 1152 24 C 1200 20 1248 4 1296 8 C 1344 12 1392 22 1440 10 L1440 48 L0 48 Z"
+      />
+    </svg>
+  );
+}
+
+function ArrowRight() {
+  return (
+    <svg
+      className="receipt-arrow"
+      viewBox="0 0 24 12"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M1 6h20M16 1l5 5-5 5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg
+      className="expense-card-caret"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M3 6l5 5 5-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 interface HoldToDeleteProps {
@@ -181,6 +240,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [tab, setTab] = useState<TabId>('expenses');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const [paymentFrom, setPaymentFrom] = useState(user.id);
   const [paymentTo, setPaymentTo] = useState(
@@ -267,6 +327,10 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
   function memberName(id: string): string {
     return group.members.find((member) => member.id === id)?.name ?? 'Member';
+  }
+
+  function colorFor(id: string): string {
+    return memberColorFor(id, group.members);
   }
 
   function resetForm() {
@@ -452,6 +516,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
     setActionError('');
     try {
       await deleteExpense(group.id, expense.id);
+      setExpandedId((current) => (current === expense.id ? null : current));
       collapsingRef.current = { id: expense.id, index: Math.max(0, index) };
       setCollapsingId(expense.id);
       if (editingId === expense.id) resetForm();
@@ -607,39 +672,55 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
   const figureText =
     status === 'ready' ? formatPaise(Math.abs(myNet)) : status === 'error' ? '—' : null;
 
+  let mascotMood: CoinMood = 'wave';
+  if (status === 'ready') {
+    if (!hasExpenses) mascotMood = 'asleep';
+    else if (myNet < 0) mascotMood = 'worried';
+    else if (transfers.length === 0) mascotMood = 'celebrating';
+  }
+
   function balanceTextFor(net: number): string {
     if (net > 0) return `Gets back ${formatPaise(net)}`;
     if (net < 0) return `Owes ${formatPaise(-net)}`;
     return 'Settled';
   }
 
+  function balanceToneFor(net: number): string {
+    if (status !== 'ready') return '';
+    if (net > 0) return 'is-get';
+    if (net < 0) return 'is-owe';
+    return 'is-even';
+  }
+
   return (
     <>
-      <header className="group-bar">
-        <div className="group-bar-head">
-          <div className="group-bar-id">
-            <h1 id="group-title" className="group-title">
+      <header className="group-hero">
+        <div className="group-hero-top">
+          <div className="group-hero-id">
+            <h1 id="group-title" className="group-hero-title">
               {group.name}
             </h1>
-            <p className="group-meta">
+            <p className="group-hero-meta">
               {group.members.length === 1 ? '1 member' : `${group.members.length} members`}
             </p>
           </div>
-          <div className={`balance-hero balance-${balanceTone}`}>
-            <h2 id="your-balance-title" className="balance-label">
-              {balanceLabel}
-            </h2>
-            <p className="balance-figure money">
-              {figureText === null ? (
-                <span className="skeleton skeleton-figure" aria-hidden="true" />
-              ) : (
-                <RollingMoney text={figureText} />
-              )}
-              <span className="sr-only" aria-live="polite" aria-atomic="true">
-                {figureText === null ? 'Loading your balance' : `${balanceLabel}: ${figureText}`}
-              </span>
-            </p>
-          </div>
+          <CoinMascot mood={mascotMood} />
+        </div>
+
+        <div className={`balance-hero balance-${balanceTone}`}>
+          <h2 id="your-balance-title" className="balance-label">
+            {balanceLabel}
+          </h2>
+          <p className="balance-figure money">
+            {figureText === null ? (
+              <span className="skeleton skeleton-figure" aria-hidden="true" />
+            ) : (
+              <RollingMoney text={figureText} />
+            )}
+            <span className="sr-only" aria-live="polite" aria-atomic="true">
+              {figureText === null ? 'Loading your balance' : `${balanceLabel}: ${figureText}`}
+            </span>
+          </p>
         </div>
 
         <div className="tabbar" role="tablist" aria-label="Group sections">
@@ -665,6 +746,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
             </button>
           ))}
         </div>
+        <TornEdge />
       </header>
 
       {tab === 'expenses' && (
@@ -675,7 +757,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
           className="tab-panel"
         >
           <section
-            className="ledger-section tab-first"
+            className="tab-section"
             aria-labelledby="expenses-title"
             aria-busy={status === 'loading' || undefined}
           >
@@ -683,25 +765,16 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
               <h2 id="expenses-title" className="section-title">
                 Expenses
               </h2>
-              {status === 'ready' && (
-                <button
-                  type="button"
-                  id="add-expense-button"
-                  className="button-primary"
-                  onClick={openAddForm}
-                >
-                  Add expense
-                </button>
-              )}
             </div>
-            <p className="section-note section-head-note">
-              Ruled rows, newest first. Each line shows who paid and how it was split.
-            </p>
 
-            {status === 'loading' && <SkeletonRows rows={4} label="Loading expenses and balances…" />}
+            {status === 'loading' && (
+              <div className="stack-top">
+                <SkeletonRows rows={4} label="Loading expenses and balances…" />
+              </div>
+            )}
 
             {status === 'error' && (
-              <>
+              <div className="panel-card stack-top">
                 <p className="form-error" role="alert">
                   {loadError || 'Something went wrong. Try again.'}
                 </p>
@@ -712,15 +785,19 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                 >
                   Try again
                 </button>
-              </>
+              </div>
             )}
 
             {status === 'ready' && !hasExpenses && (
-              <p className="empty-note">No expenses yet. Add one to see who owes what.</p>
+              <div className="panel-card empty-state stack-top" role="status">
+                <CoinMascot mood="asleep" />
+                <p className="empty-title">No expenses yet.</p>
+                <p className="empty-note">Tap Add expense to start.</p>
+              </div>
             )}
 
             {status === 'ready' && hasExpenses && (
-              <>
+              <div className="stack-top">
                 {actionError && (
                   <p className="form-error" role="alert">
                     {actionError}
@@ -729,61 +806,154 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                 {expenseGroups.map((expenseGroup) => (
                   <div key={expenseGroup.date} className="date-group">
                     <h3 className="date-heading">{formatExpenseDate(expenseGroup.date)}</h3>
-                    <ul className="ledger-rows">
-                      {expenseGroup.items.map((expense) => (
-                        <li
-                          key={expense.id}
-                          className={`expense-item${
-                            collapsingId === expense.id ? ' is-collapsing' : ''
-                          }`}
-                        >
-                          <div className="expense-row">
-                            <div className="row-main">
-                              <span className="row-title">{expense.description}</span>
-                              <span className="row-amount money">
-                                {formatPaise(expense.amountPaise)}
-                              </span>
-                            </div>
-                            <p className="row-meta">
-                              {memberName(expense.paidBy)} paid · {splitLabel(expense.splitMethod)}
-                            </p>
-                            <p className="row-meta">
-                              {expense.splits
-                                .map((split) => {
-                                  const base = `${memberName(split.userId)} ${formatPaise(split.sharePaise)}`;
-                                  return expense.splitMethod === 'percentage' &&
-                                    split.percentBp !== null
-                                    ? `${base} (${formatBasisPoints(split.percentBp)})`
-                                    : base;
-                                })
-                                .join(', ')}
-                            </p>
-                            <div className="row-actions">
+                    <ul className="expense-list">
+                      {expenseGroup.items.map((expense) => {
+                        const payerColor = colorFor(expense.paidBy);
+                        const open = expandedId === expense.id;
+                        const detailId = `expense-detail-${expense.id}`;
+                        return (
+                          <li
+                            key={expense.id}
+                            className={`expense-item${
+                              collapsingId === expense.id ? ' is-collapsing' : ''
+                            }`}
+                          >
+                            <div
+                              className={`expense-card${open ? ' is-open' : ''}`}
+                              style={{ '--card-color': payerColor } as CSSProperties}
+                            >
                               <button
                                 type="button"
-                                className="text-button"
-                                onClick={() => startEdit(expense)}
-                                disabled={saving || deletingId === expense.id}
-                                aria-label={`Edit ${expense.description}`}
+                                className="expense-toggle"
+                                aria-expanded={open}
+                                aria-controls={detailId}
+                                onClick={() =>
+                                  setExpandedId((current) =>
+                                    current === expense.id ? null : expense.id,
+                                  )
+                                }
                               >
-                                Edit
+                                <FaceAvatar color={payerColor} size="sm" />
+                                <span className="expense-card-main">
+                                  <span className="expense-card-title">
+                                    {expense.description}
+                                  </span>
+                                  <span className="expense-card-meta">
+                                    <span>
+                                      {memberName(expense.paidBy)}
+                                      {expense.paidBy === user.id ? ' (you)' : ''} paid
+                                    </span>
+                                    <span className="expense-card-faces" aria-hidden="true">
+                                      {expense.splits.slice(0, 4).map((split) => (
+                                        <FaceAvatar
+                                          key={split.userId}
+                                          color={colorFor(split.userId)}
+                                          size="xs"
+                                        />
+                                      ))}
+                                    </span>
+                                  </span>
+                                </span>
+                                <span className="expense-card-side">
+                                  <span className="expense-card-amount money">
+                                    {formatPaise(expense.amountPaise)}
+                                  </span>
+                                  <Chevron />
+                                </span>
                               </button>
-                              <HoldToDelete
-                                description={expense.description}
-                                busy={deletingId === expense.id}
-                                disabled={saving}
-                                onConfirm={() => void handleDelete(expense)}
-                              />
+
+                              {open && (
+                                <div className="expense-detail" id={detailId}>
+                                  <p className="expense-detail-title">Who owes what</p>
+                                  <ul className="expense-split-list">
+                                    {expense.splits.map((split) => (
+                                      <li key={split.userId} className="expense-split-row">
+                                        <FaceAvatar
+                                          color={colorFor(split.userId)}
+                                          size="xs"
+                                        />
+                                        <span className="expense-split-name">
+                                          {memberName(split.userId)}
+                                          {split.userId === user.id ? ' (you)' : ''}
+                                        </span>
+                                        <span className="expense-split-share money">
+                                          {formatPaise(split.sharePaise)}
+                                          {expense.splitMethod === 'percentage' &&
+                                          split.percentBp !== null
+                                            ? ` · ${formatBasisPoints(split.percentBp)}`
+                                            : ''}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                  <p className="expense-card-meta">
+                                    {splitLabel(expense.splitMethod)} ·{' '}
+                                    {formatExpenseDate(expense.expenseDate)}
+                                  </p>
+                                  <div className="expense-actions">
+                                    <button
+                                      type="button"
+                                      className="text-button"
+                                      onClick={() => startEdit(expense)}
+                                      disabled={saving || deletingId === expense.id}
+                                      aria-label={`Edit ${expense.description}`}
+                                    >
+                                      Edit
+                                    </button>
+                                    <HoldToDelete
+                                      description={expense.description}
+                                      busy={deletingId === expense.id}
+                                      disabled={saving}
+                                      onConfirm={() => void handleDelete(expense)}
+                                    />
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        </li>
-                      ))}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 ))}
-              </>
+              </div>
             )}
           </section>
+
+          <aside
+            className="tab-section panel-card expenses-aside"
+            aria-labelledby="aside-balances-title"
+          >
+            <h2 id="aside-balances-title" className="section-title">
+              Balances
+            </h2>
+            {status === 'ready' ? (
+              <ul className="member-list" aria-label="Balance for each member">
+                {group.members.map((member) => {
+                  const balance = balances.find((item) => item.userId === member.id);
+                  const net = balance?.netPaise ?? 0;
+                  return (
+                    <li key={member.id} className="member-row">
+                      <FaceAvatar color={colorFor(member.id)} size="md" />
+                      <span className="member-identity">
+                        <span className="member-name">
+                          {member.name}
+                          {member.id === user.id ? ' (you)' : ''}
+                        </span>
+                      </span>
+                      <span className={`balance-amount ${balanceToneFor(net)}`}>
+                        {balanceTextFor(net)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="stack-top">
+                <SkeletonRows rows={3} label="Loading balances…" />
+              </div>
+            )}
+          </aside>
         </div>
       )}
 
@@ -795,43 +965,64 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
           className="tab-panel"
         >
           <section
-            className="ledger-section tab-first"
+            className="tab-section settle-section"
             aria-labelledby="settle-up-title"
             aria-busy={status === 'loading' || undefined}
           >
-            <h2 id="settle-up-title" className="section-title">
-              Settle up
-            </h2>
-            <p className="section-note section-head-note">
-              These payments clear all balances with the fewest payments.
-            </p>
-            {status === 'loading' && <SkeletonRows rows={2} label="Loading the settle-up list…" />}
+            <div className="section-head">
+              <h2 id="settle-up-title" className="section-title">
+                Settle up
+              </h2>
+            </div>
+            {status === 'loading' && (
+              <div className="stack-top">
+                <SkeletonRows rows={2} label="Loading the settle-up list…" />
+              </div>
+            )}
             {status === 'error' && (
-              <p className="empty-note">Could not load the settle-up list. Use Try again above.</p>
+              <p className="empty-note stack-top">Could not load the settle-up list.</p>
             )}
             {status === 'ready' && transfers.length === 0 && (
-              <div className="settled-stamp" role="status">
+              <div className="panel-card settled-stamp stack-top" role="status">
+                <CoinMascot mood="celebrating" />
                 <DrawnCheck />
                 <p className="settled-text">All settled up.</p>
               </div>
             )}
             {status === 'ready' && transfers.length > 0 && (
               <div className="settle-receipt">
-                <ul className="sentence-list receipt-list">
+                <ul className="receipt-list">
                   {transfers.map((transfer, index) => (
                     <li
                       key={`${transfer.fromUserId}-${transfer.toUserId}-${index}`}
-                      className="sentence-row"
+                      className="receipt-row"
                     >
-                      <p className="sentence">
+                      <p className="sr-only">
                         {memberName(transfer.fromUserId)} pays {memberName(transfer.toUserId)}{' '}
-                        <span className="sentence-amount money">
+                        {formatPaise(transfer.amountPaise)}
+                      </p>
+                      <div className="receipt-transfer" aria-hidden="true">
+                        <span className="receipt-person">
+                          <FaceAvatar color={colorFor(transfer.fromUserId)} size="md" />
+                          <span className="receipt-name">
+                            {memberName(transfer.fromUserId)}
+                          </span>
+                        </span>
+                        <ArrowRight />
+                        <span className="receipt-amount money">
                           {formatPaise(transfer.amountPaise)}
                         </span>
-                      </p>
+                        <ArrowRight />
+                        <span className="receipt-person">
+                          <FaceAvatar color={colorFor(transfer.toUserId)} size="md" />
+                          <span className="receipt-name">
+                            {memberName(transfer.toUserId)}
+                          </span>
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        className="text-button"
+                        className="text-button receipt-use"
                         onClick={() => prefillPayment(transfer)}
                         disabled={!hasTwoMembers || recordingPayment || saving}
                         aria-label={`Use payment from ${memberName(transfer.fromUserId)} to ${memberName(transfer.toUserId)}`}
@@ -846,23 +1037,21 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
           </section>
 
           <section
-            className="ledger-section"
+            className="tab-section panel-card"
             aria-labelledby="payments-title"
             aria-busy={status === 'loading' || undefined}
           >
             <h2 id="payments-title" className="section-title">
               Payments
             </h2>
-            <p className="section-note section-head-note">
-              Record money sent between members. Recorded payments change the balances.
-              Payments stay in history if expenses change later.
-            </p>
-            {status === 'loading' && <SkeletonRows rows={2} label="Loading payments…" />}
+            {status === 'loading' && (
+              <SkeletonRows rows={2} label="Loading payments…" />
+            )}
             {status !== 'loading' && !hasTwoMembers && (
-              <p className="empty-note">Add another member before you record a payment.</p>
+              <p className="empty-note">Add another member to record a payment.</p>
             )}
             {status !== 'loading' && hasTwoMembers && (
-              <form className="ledger-form payment-form" onSubmit={handleRecordPayment} noValidate>
+              <form className="payment-form" onSubmit={handleRecordPayment} noValidate>
                 <div className="form-grid">
                   <div className="field">
                     <label htmlFor="payment-from">From</label>
@@ -925,7 +1114,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                   >
                     {recordingPayment && <ButtonProgress />}
                     <span className="button-label">
-                      {recordingPayment ? 'Recording payment…' : 'Record payment'}
+                      {recordingPayment ? 'Recording…' : 'Record payment'}
                     </span>
                   </button>
                 </div>
@@ -937,15 +1126,19 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
               <p className="empty-note">No payments recorded yet.</p>
             )}
             {status === 'ready' && payments.length > 0 && (
-              <ul className="sentence-list">
+              <ul className="payment-list">
                 {payments.map((payment) => (
-                  <li key={payment.id} className="sentence-row payment-row">
-                    <p className="sentence">
-                      {memberName(payment.fromUserId)} paid {memberName(payment.toUserId)}{' '}
-                      <span className="sentence-amount money">
+                  <li key={payment.id} className="payment-row">
+                    <div className="payment-line">
+                      <FaceAvatar color={colorFor(payment.fromUserId)} size="xs" />
+                      <span>
+                        {memberName(payment.fromUserId)} paid {memberName(payment.toUserId)}
+                      </span>
+                      <FaceAvatar color={colorFor(payment.toUserId)} size="xs" />
+                      <span className="payment-amount money">
                         {formatPaise(payment.amountPaise)}
                       </span>
-                    </p>
+                    </div>
                     <p className="row-meta">
                       Recorded by {memberName(payment.recordedBy)}
                       {payment.recordedBy === user.id ? ' (you)' : ''} ·{' '}
@@ -967,19 +1160,20 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
           className="tab-panel"
         >
           <section
-            className="ledger-section tab-first"
+            className="tab-section panel-card"
             aria-labelledby="members-title"
             aria-busy={status === 'loading' || undefined}
           >
             <h2 id="members-title" className="section-title">
               Members
             </h2>
-            <ul className="ledger-rows member-list-top" aria-label="Balance for each member">
+            <ul className="member-list" aria-label="Balance for each member">
               {group.members.map((member) => {
                 const balance = balances.find((item) => item.userId === member.id);
                 const net = balance?.netPaise ?? 0;
                 return (
                   <li key={member.id} className="member-row">
+                    <FaceAvatar color={colorFor(member.id)} size="md" />
                     <span className="member-identity">
                       <span className="member-name">
                         {member.name}
@@ -987,17 +1181,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                       </span>
                       <span className="member-email">{member.email}</span>
                     </span>
-                    <span
-                      className={`balance-amount ${
-                        status !== 'ready'
-                          ? ''
-                          : net > 0
-                            ? 'is-get'
-                            : net < 0
-                              ? 'is-owe'
-                              : 'is-even'
-                      }`}
-                    >
+                    <span className={`balance-amount ${balanceToneFor(net)}`}>
                       {status === 'loading'
                         ? '…'
                         : status === 'error'
@@ -1011,6 +1195,26 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
           </section>
           {inviteSection}
         </div>
+      )}
+
+      {tab === 'expenses' && status === 'ready' && (
+        <button
+          type="button"
+          id="add-expense-button"
+          className="fab"
+          onClick={openAddForm}
+        >
+          <svg className="fab-plus" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+              d="M12 4v16M4 12h16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="fab-label">Add expense</span>
+        </button>
       )}
 
       <Sheet
@@ -1064,7 +1268,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                 </p>
               ) : (
                 <p id="expense-amount-hint" className="field-hint">
-                  Up to ₹1,00,00,000. Use paise like 1250.50.
+                  Up to ₹1,00,00,000.
                 </p>
               )}
             </div>
@@ -1152,6 +1356,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                     checked={participantIds.includes(member.id)}
                     onChange={() => toggleParticipant(member.id)}
                   />
+                  <FaceAvatar color={colorFor(member.id)} size="xs" />
                   <span>
                     {member.name}
                     {member.id === user.id ? ' (you)' : ''}
@@ -1234,10 +1439,10 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
             <p id="split-hint" className="field-hint">
               {splitMethod === 'equal'
-                ? 'Each chosen person pays an equal share. The payer can be outside the split. Any leftover paise go to the first people in join order.'
+                ? 'Each ticked person pays the same share.'
                 : splitMethod === 'exact'
-                  ? 'Enter a rupee amount for each ticked person. The amounts must add up to the total. The payer can be outside the split.'
-                  : 'Enter a percentage for each ticked person, with up to 2 decimals. Percentages must add up to 100. Leftover paise go to the largest remainders.'}
+                  ? 'Amounts must add up to the total.'
+                  : 'Percentages must add up to 100.'}
             </p>
           </fieldset>
 

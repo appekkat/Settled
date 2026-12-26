@@ -160,7 +160,7 @@ export function GroupPage({
 
   function shell(content: React.ReactNode) {
     return (
-      <div className="app-page ledger-page">
+      <div className="app-page ledger-page group-shell">
         <AppHeader user={user} onLoggedOut={onLoggedOut} />
         <main className="ledger" id="main-content" tabIndex={-1}>
           <Link to="/groups" navigate={navigate} className="back-link">
@@ -175,23 +175,23 @@ export function GroupPage({
   if (status === 'loading') {
     return shell(
       <div className="group-skeleton" aria-busy="true">
-        <div className="skeleton skeleton-line skeleton-title" aria-hidden="true" />
-        <div className="skeleton skeleton-line skeleton-figure" aria-hidden="true" />
+        <span className="sr-only" role="status">
+          Loading the group…
+        </span>
+        <div className="skeleton skeleton-hero" aria-hidden="true" />
         <div className="skeleton skeleton-tabbar" aria-hidden="true" />
-        <SkeletonRows rows={4} label="Loading the group…" />
+        <SkeletonRows rows={4} label="Loading expenses…" />
       </div>,
     );
   }
 
   if (status === 'not-found') {
     return shell(
-      <section className="ledger-section tab-first" aria-labelledby="group-missing-title">
+      <section className="panel-card tab-section" aria-labelledby="group-missing-title">
         <h1 id="group-missing-title" className="group-title">
           Group not found
         </h1>
-        <p className="section-note">
-          This group does not exist, or you are not a member.
-        </p>
+        <p className="empty-note">This group does not exist, or you are not a member.</p>
         <Link to="/groups" navigate={navigate} className="button-secondary button-link">
           Back to your groups
         </Link>
@@ -201,7 +201,7 @@ export function GroupPage({
 
   if (status === 'error' || !group) {
     return shell(
-      <section className="ledger-section tab-first">
+      <section className="panel-card tab-section">
         <p className="form-error" role="alert">
           {loadError || 'Something went wrong. Try again.'}
         </p>
@@ -217,40 +217,34 @@ export function GroupPage({
     : '';
 
   const inviteSection = (
-    <section className="ledger-section" aria-labelledby="invites-title">
+    <section className="tab-section panel-card" aria-labelledby="invites-title">
       <div className="section-head">
         <h2 id="invites-title" className="section-title">
           Invite people
         </h2>
         <button
           type="button"
-          className="button-primary"
+          className="button-primary button-small"
           onClick={handleCreateInvite}
           disabled={creating}
           aria-busy={creating || undefined}
         >
           {creating && <ButtonProgress />}
           <span className="button-label">
-            {creating ? 'Creating invite link…' : 'Create invite link'}
+            {creating ? 'Creating…' : 'Create invite link'}
           </span>
         </button>
       </div>
-      <p className="section-note section-head-note">
-        For safety, the full link shows only when it is created. The server keeps only a
-        hash. Any member can revoke an active link.
-      </p>
 
       {actionError && (
-        <p className="form-error" role="alert">
+        <p className="form-error stack-top" role="alert">
           {actionError}
         </p>
       )}
 
       {createdInvite && (
         <div className="invite-created" role="status">
-          <p className="success-text">
-            Invite link created. Share it with anyone you want to add.
-          </p>
+          <p className="success-text">Link ready. Copy it now.</p>
           <label htmlFor="invite-link">Invite link</label>
           <div className="invite-link-row">
             <input
@@ -270,9 +264,7 @@ export function GroupPage({
             </button>
           </div>
           <p className="field-hint">
-            This full link shows only now. The active links list below shows that it exists,
-            and any member can revoke it. It works for several people until{' '}
-            {formatDateTime(createdInvite.expiresAt)}.
+            This link works until {formatDateTime(createdInvite.expiresAt)}.
           </p>
           {copyMessage && (
             <p className="field-hint" role="status">
@@ -286,9 +278,9 @@ export function GroupPage({
       {invites.length === 0 ? (
         <p className="empty-note">No active invite links.</p>
       ) : (
-        <ul className="ledger-rows invite-list">
+        <ul className="invite-list">
           {invites.map((invite) => (
-            <li key={invite.id} className="ledger-row invite-row">
+            <li key={invite.id} className="invite-row">
               <span className="invite-meta">
                 Created {formatDateTime(invite.createdAt)}
                 <br />

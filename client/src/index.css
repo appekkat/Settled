@@ -1,71 +1,82 @@
-/* Settled: shared account book.
-   Paper, ink and ruled lines in light and dark. Flat surfaces, no shadows. */
+/* Settled: playful and flat.
+   Emerald header blocks, cream paper cards, big rounded shapes and thin outlines.
+   No shadows, gradients or glass effects. */
 
 @font-face {
-  font-family: 'Bricolage Grotesque';
+  font-family: 'Baloo 2';
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
-  src: url('/fonts/bricolage-grotesque-latin-ext.woff2') format('woff2');
+  src: url('/fonts/baloo-2-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
     U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4,
     U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'Bricolage Grotesque';
+  font-family: 'Baloo 2';
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
-  src: url('/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+  src: url('/fonts/baloo-2-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: 'IBM Plex Sans';
+  font-family: 'Manrope';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 800;
   font-display: swap;
-  src: url('/fonts/ibm-plex-sans-latin-ext.woff2') format('woff2');
+  src: url('/fonts/manrope-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
     U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4,
     U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'IBM Plex Sans';
+  font-family: 'Manrope';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 800;
   font-display: swap;
-  src: url('/fonts/ibm-plex-sans-latin.woff2') format('woff2');
+  src: url('/fonts/manrope-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  --paper: #f7f9f6;
-  --ink: #17233b;
-  --rule: #c9d6d0;
-  --get: #1e6b4e;
-  --owe: #b3362c;
-  --soft: #445169;
-  --control-border: #7c8898;
-  --surface: #ffffff;
-  --surface-hover: #edf1ee;
+  --bg: #eff6ee;
+  --card: #fffdf5;
+  --ink: #06281f;
+  --outline: #0d3d2f;
+  --rule: #b9d2c3;
+  --emerald: #064e3b;
+  --emerald-deep: #043a2c;
+  --emerald-hover: #0a6149;
+  --cream: #fff4dc;
+  --gold: #f2c14e;
+  --mint: #8fd6b0;
+  --coral: #f28b74;
+  --get: #064e3b;
+  --owe: #a32d22;
+  --soft: #3d5c50;
+  --control-border: #3d5c50;
+  --surface: var(--card);
+  --surface-hover: #e4efe4;
   --tint: #fbeeec;
-  --get-hover: #175640;
-  --owe-hover: #8f2a22;
-  --on-get: #ffffff;
-  --receipt: #eaf0ea;
-  --skeleton: #e2e9e4;
-  --backdrop: rgba(23, 35, 59, 0.38);
-  --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-head: 'Bricolage Grotesque', 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --get-hover: #043a2c;
+  --owe-hover: #7f2219;
+  --on-get: #fff4dc;
+  --receipt: var(--card);
+  --skeleton: #dbe9dd;
+  --skeleton-line: #f4f8f2;
+  --backdrop: rgba(4, 28, 21, 0.45);
+  --font-body: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-head: 'Baloo 2', 'Manrope', 'Segoe UI', system-ui, sans-serif;
 
   color-scheme: light;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--bg);
   font-family: var(--font-body);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -73,22 +84,24 @@
 }
 
 :root[data-theme='dark'] {
-  --paper: #121826;
-  --ink: #e8edf5;
-  --rule: #2c364a;
-  --get: #6fcf9f;
-  --owe: #ff8a80;
-  --soft: #a3aec2;
-  --control-border: #59667d;
-  --surface: #1a2233;
-  --surface-hover: #1f2a3d;
-  --tint: #2a1f24;
-  --get-hover: #8ad9b0;
-  --owe-hover: #ffb0a8;
-  --on-get: #0f1725;
-  --receipt: #1d273b;
-  --skeleton: #222c3e;
-  --backdrop: rgba(6, 10, 18, 0.62);
+  --bg: #041c15;
+  --card: #0b3026;
+  --ink: #eaf5ec;
+  --outline: #2c5a49;
+  --rule: #27503f;
+  --get: #8fd6b0;
+  --owe: #f28b74;
+  --soft: #a9c6b8;
+  --control-border: #6f9385;
+  --surface: var(--card);
+  --surface-hover: #123d30;
+  --tint: #2a1a18;
+  --get-hover: #a8e3c5;
+  --owe-hover: #ffb1a2;
+  --on-get: #041c15;
+  --skeleton: #123c30;
+  --skeleton-line: #1e5242;
+  --backdrop: rgba(2, 10, 8, 0.66);
 
   color-scheme: dark;
 }
@@ -115,10 +128,11 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--paper);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 1rem;
+  font-weight: 500;
   line-height: 1.5;
 }
 
@@ -129,10 +143,9 @@ h4 {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-head);
-  font-weight: 600;
-  font-optical-sizing: auto;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0;
 }
 
 p {
@@ -173,6 +186,10 @@ button {
   font-feature-settings: 'tnum' 1;
 }
 
+.stack-top {
+  margin-top: 0.85rem;
+}
+
 /* ---------- Buttons ---------- */
 
 .button-primary,
@@ -181,12 +198,12 @@ button {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.85rem;
-  padding: 0.6rem 1.15rem;
-  border-radius: 3px;
+  min-height: 2.9rem;
+  padding: 0.6rem 1.3rem;
+  border-radius: 999px;
   font-family: var(--font-body);
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 800;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
@@ -195,21 +212,21 @@ button {
 .button-primary {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--get);
-  background: var(--get);
-  color: var(--on-get);
+  border: 2px solid var(--emerald);
+  background: var(--emerald);
+  color: var(--cream);
 }
 
 .button-primary:hover:not(:disabled) {
-  border-color: var(--get-hover);
-  background: var(--get-hover);
+  border-color: var(--emerald-hover);
+  background: var(--emerald-hover);
 }
 
 .button-secondary {
-  border: 1px solid var(--control-border);
+  border: 2px solid var(--outline);
   background: transparent;
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .button-secondary:hover:not(:disabled) {
@@ -254,9 +271,9 @@ button {
 }
 
 .button-small {
-  min-height: 2.4rem;
-  padding: 0.4rem 0.8rem;
-  font-size: 0.875rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.95rem;
+  font-size: 0.85rem;
 }
 
 .button-link {
@@ -276,16 +293,16 @@ button {
   min-height: 2.75rem;
   padding: 0.3rem 0.1rem;
   border: 0;
-  border-radius: 2px;
+  border-radius: 6px;
   background: none;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 700;
   text-align: left;
   text-decoration: underline;
   text-decoration-color: var(--rule);
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
   cursor: pointer;
 }
@@ -318,12 +335,12 @@ button {
   min-height: 2.75rem;
   padding: 0.3rem 0.1rem;
   border: 0;
-  border-radius: 2px;
+  border-radius: 6px;
   background: none;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 700;
   text-decoration: underline;
   text-decoration-color: var(--rule);
   text-underline-offset: 3px;
@@ -347,7 +364,7 @@ button {
 
 .text-link {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 700;
   text-decoration: underline;
   text-decoration-color: var(--rule);
   text-underline-offset: 3px;
@@ -361,7 +378,7 @@ button {
 .text-link:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 .theme-toggle {
@@ -372,14 +389,13 @@ button {
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  background: transparent;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--card);
   color: var(--ink);
 }
 
 .theme-toggle:hover {
-  border-color: var(--ink);
   background: var(--surface-hover);
 }
 
@@ -401,7 +417,7 @@ button {
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .field input,
@@ -409,10 +425,10 @@ button {
 .invite-link-input,
 .share-input {
   width: 100%;
-  min-height: 2.75rem;
-  padding: 0.55rem 0.7rem;
+  min-height: 2.85rem;
+  padding: 0.55rem 0.75rem;
   border: 1px solid var(--control-border);
-  border-radius: 3px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -451,18 +467,19 @@ button {
   margin: 0;
   color: var(--owe);
   font-size: 0.85rem;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.45;
 }
 
 .form-error {
   margin: 0;
-  padding: 0.6rem 0.8rem;
-  border-left: 3px solid var(--owe);
+  padding: 0.65rem 0.85rem;
+  border: 2px solid var(--owe);
+  border-radius: 14px;
   background: var(--tint);
   color: var(--owe);
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.45;
 }
 
@@ -518,8 +535,8 @@ button {
 .brand-mark {
   color: var(--get);
   font-family: var(--font-head);
-  font-size: 1.55rem;
-  font-weight: 700;
+  font-size: 1.7rem;
+  font-weight: 800;
   line-height: 1;
 }
 
@@ -527,18 +544,16 @@ button {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-head);
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 1.4rem;
+  font-weight: 800;
 }
 
 .title {
   margin: 0;
   font-family: var(--font-head);
-  font-size: clamp(2rem, 8vw, 2.6rem);
-  font-weight: 700;
+  font-size: clamp(2.1rem, 8vw, 2.8rem);
+  font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 
@@ -609,9 +624,8 @@ button {
 .topbar-title {
   color: var(--ink);
   font-family: var(--font-head);
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: 1.5rem;
+  font-weight: 800;
   line-height: 1.2;
 }
 
@@ -627,7 +641,7 @@ button {
   overflow: hidden;
   color: var(--soft);
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -644,18 +658,18 @@ button {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  padding: 0.55rem 0.85rem;
-  border-radius: 2px;
+  padding: 0.55rem 0.9rem;
+  border-radius: 999px;
   background: var(--ink);
-  color: var(--paper);
+  color: var(--bg);
   font-size: 0.92rem;
-  font-weight: 600;
+  font-weight: 800;
   text-decoration: none;
 }
 
 .skip-link:focus {
   top: 0.75rem;
-  outline: 2px solid var(--get);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
@@ -665,6 +679,18 @@ button {
   margin: 0 auto;
 }
 
+.ledger-page {
+  padding: 0 0.9rem 8.5rem;
+}
+
+.ledger-page .ledger {
+  max-width: 69rem;
+}
+
+.group-shell .topbar {
+  max-width: 69rem;
+}
+
 .back-link {
   display: inline-flex;
   align-items: center;
@@ -672,7 +698,7 @@ button {
   margin: 0 0 0.15rem;
   color: var(--soft);
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -685,10 +711,10 @@ button {
 .back-link:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
-/* ---------- Page heads and sections ---------- */
+/* ---------- Page heads and sections (groups, invite screens) ---------- */
 
 .group-head {
   padding: 1.15rem 0 1.6rem;
@@ -705,9 +731,8 @@ button {
 .group-title {
   font-family: var(--font-head);
   font-size: clamp(1.9rem, 7vw, 2.6rem);
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 
@@ -734,9 +759,9 @@ button {
 
 .section-title {
   font-family: var(--font-head);
-  font-size: 1.55rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: clamp(1.55rem, 5vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
@@ -753,17 +778,17 @@ button {
 }
 
 .subheading {
-  margin: 1.9rem 0 0.4rem;
+  margin: 1.4rem 0 0.35rem;
   font-family: var(--font-head);
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: 1.1rem;
+  font-weight: 800;
   letter-spacing: 0;
 }
 
 .empty-note {
-  margin: 0.85rem 0;
+  margin: 0.5rem 0;
   color: var(--soft);
-  font-size: 0.93rem;
+  font-size: 0.9rem;
   line-height: 1.5;
 }
 
@@ -771,94 +796,101 @@ button {
   margin-top: 1rem;
 }
 
-/* ---------- Group header: name, balance and tabs ---------- */
+/* ---------- Group hero: emerald block, big balance, tabs ---------- */
 
-.group-bar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  margin: 0;
-  padding: 0.35rem 0 0.85rem;
-  background: var(--paper);
-  border-bottom: 1px solid var(--rule);
+.group-hero {
+  position: relative;
+  margin: 0.2rem 0 0;
+  padding: 1.1rem 1.1rem 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--emerald);
+  color: var(--cream);
 }
 
-.group-bar-head {
-  display: grid;
-  gap: 0.3rem;
-  padding-top: 0.2rem;
-}
-
-.group-bar-id {
+.group-hero-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.1rem 0.65rem;
-}
-
-.group-bar .group-title {
-  font-size: clamp(1.3rem, 4.6vw, 1.7rem);
-  letter-spacing: -0.02em;
-}
-
-.group-bar .group-meta {
-  margin-top: 0;
-  font-size: 0.85rem;
-}
-
-/* My balance: the largest item on the page. */
-.balance-hero {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.1rem 0.85rem;
-  margin-top: 0.35rem;
+  gap: 0.75rem;
+}
+
+.group-hero-id {
+  min-width: 0;
+}
+
+.group-hero-title {
+  color: var(--cream);
+  font-family: var(--font-head);
+  font-size: clamp(1.65rem, 6vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.group-hero-meta {
+  margin-top: 0.15rem;
+  color: #cfe7dc;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.group-hero .coin-mascot {
+  flex: none;
+  width: 5.6rem;
+  height: auto;
+  margin: -0.3rem 0 0 0;
+}
+
+.balance-hero {
+  margin-top: 0.55rem;
 }
 
 .balance-label {
-  margin: 0;
+  color: var(--cream);
   font-family: var(--font-head);
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.25;
+  font-size: clamp(1.15rem, 4.4vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .balance-figure {
-  margin: 0 0 0 auto;
-  font-family: var(--font-body);
-  font-size: clamp(2.6rem, 13vw, 5.4rem);
-  font-weight: 600;
+  margin: 0.05rem 0 0;
+  color: var(--cream);
+  font-family: var(--font-head);
+  font-size: clamp(2.3rem, 11.5vw, 5.4rem);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  text-align: right;
+  line-height: 1.12;
   white-space: nowrap;
 }
 
 .balance-figure .skeleton-figure {
   display: inline-block;
-  width: 9.5rem;
-  height: 0.72em;
+  width: 9rem;
+  height: 0.68em;
   vertical-align: middle;
 }
 
-.balance-get {
-  color: var(--get);
+.group-hero .skeleton {
+  background: rgba(255, 244, 220, 0.28);
 }
 
-.balance-owe {
-  color: var(--owe);
+.balance-get .balance-figure {
+  color: var(--mint);
 }
 
-.balance-even {
-  color: var(--ink);
+.balance-owe .balance-figure {
+  color: var(--coral);
+}
+
+.balance-even .balance-figure {
+  color: var(--gold);
 }
 
 /* Rolling digits */
 .rolling-money {
+  --roll-step: 1.18em;
   display: inline-flex;
   align-items: flex-start;
   line-height: 1;
@@ -866,7 +898,7 @@ button {
 
 .roll-slot {
   display: inline-block;
-  height: 1em;
+  height: var(--roll-step, 1em);
   overflow: hidden;
   line-height: 1;
 }
@@ -878,37 +910,41 @@ button {
 }
 
 .roll-digit {
-  display: block;
-  height: 1em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--roll-step, 1em);
   line-height: 1;
   text-align: center;
 }
 
 .roll-char {
-  display: inline-block;
-  height: 1em;
+  display: inline-flex;
+  align-items: center;
+  height: var(--roll-step, 1em);
   line-height: 1;
 }
 
-/* Tabs with a gliding pill */
+/* Tabs with a gliding gold pill */
 .tabbar {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 0.85rem;
-  padding: 3px;
-  border: 1px solid var(--rule);
+  margin-top: 0.95rem;
+  padding: 4px;
+  border: 2px solid #1c6b56;
   border-radius: 999px;
+  background: var(--emerald-deep);
 }
 
 .tab-pill {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 3);
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
   border-radius: 999px;
-  background: var(--ink);
+  background: var(--gold);
   transform: translateX(calc(var(--tab-index, 0) * 100%));
   transition: transform 340ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
@@ -917,14 +953,14 @@ button {
   position: relative;
   z-index: 1;
   min-height: 2.75rem;
-  padding: 0.35rem 0.5rem;
+  padding: 0.35rem 0.35rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--soft);
+  color: var(--cream);
   font-family: var(--font-body);
-  font-size: 0.92rem;
-  font-weight: 500;
+  font-size: clamp(0.82rem, 3.4vw, 0.98rem);
+  font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
@@ -932,175 +968,317 @@ button {
 }
 
 .tab:hover {
-  color: var(--ink);
+  color: var(--gold);
 }
 
 .tab[aria-selected='true'] {
-  color: var(--paper);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 800;
 }
 
-.tab:focus-visible {
-  outline: 2px solid var(--ink);
+.group-hero .tab:focus-visible {
+  outline: 3px solid var(--cream);
   outline-offset: 2px;
 }
 
-/* ---------- Skeleton loading ---------- */
-
-.skeleton {
+/* Wavy torn-paper edge under the hero */
+.torn-edge {
   display: block;
-  border-radius: 3px;
-  background: var(--skeleton);
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
+  width: calc(100% + 2.2rem);
+  height: 26px;
+  margin: 0.85rem -1.1rem -1px;
+  color: var(--bg);
 }
 
-@keyframes skeleton-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
+/* ---------- Tab panels and cards ---------- */
 
-.skeleton-block {
-  padding-top: 0.25rem;
-}
-
-.skeleton-row {
-  display: grid;
-  gap: 0.55rem;
-  padding: 1.05rem 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.skeleton-line {
-  height: 0.85rem;
-}
-
-.skeleton-line-main {
-  width: 58%;
-  height: 1rem;
-}
-
-.skeleton-line-short {
-  width: 34%;
-}
-
-.skeleton-title {
-  width: 9rem;
-  height: 1.7rem;
-}
-
-.skeleton-figure {
-  width: 10rem;
-  height: 2.1rem;
-}
-
-.skeleton-tabbar {
-  width: 100%;
-  height: 2.85rem;
-  border-radius: 999px;
-}
-
-.group-skeleton {
+.tab-panel {
   display: grid;
   gap: 1rem;
-  padding: 1.2rem 0 0;
+  margin-top: 1rem;
 }
 
-/* ---------- Ledger rows ---------- */
+.tab-section {
+  min-width: 0;
+}
 
-.ledger-rows {
+.panel-card {
+  padding: 1.15rem 1.05rem;
+  border: 2px solid var(--outline);
+  border-radius: 26px;
+  background: var(--card);
+}
+
+.panel-card .section-title {
+  margin-bottom: 0.2rem;
+}
+
+.expenses-aside {
+  display: none;
+}
+
+/* ---------- Face avatars ---------- */
+
+.face-avatar {
+  display: inline-block;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  vertical-align: middle;
+}
+
+.face-avatar-xs {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.face-avatar-sm {
+  width: 2.15rem;
+  height: 2.15rem;
+}
+
+.face-avatar-md {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.face-avatar-lg {
+  width: 3.2rem;
+  height: 3.2rem;
+}
+
+/* ---------- Coin mascot ---------- */
+
+.coin-mascot {
   display: block;
+  width: 5rem;
+  height: auto;
+  animation: mascot-bob 3.2s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+
+@keyframes mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.5deg);
+  }
+}
+
+/* ---------- Expenses: overlapping cards in the payer's colour ---------- */
+
+.date-group {
+  margin-top: 1.05rem;
+}
+
+.date-group:first-of-type {
+  margin-top: 0.75rem;
+}
+
+.date-heading {
+  margin: 0 0 0.15rem 0.4rem;
+  color: var(--soft);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.expense-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ledger-row {
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.date-group {
-  margin-top: 1.55rem;
-}
-
-.date-heading {
-  margin: 0;
-  padding: 0.45rem 0 0.45rem;
-  border-bottom: 1px solid var(--rule);
-  color: var(--ink);
-  font-family: var(--font-head);
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-/* Expenses: ruled rows that fold away after delete. */
 .expense-item {
+  position: relative;
   display: grid;
   grid-template-rows: 1fr;
+  margin-top: -0.55rem;
   opacity: 1;
   transition:
     grid-template-rows 300ms ease,
-    opacity 260ms ease;
+    opacity 260ms ease,
+    margin-top 300ms ease;
 }
 
-.expense-item > .expense-row {
+.expense-item:first-child {
+  margin-top: 0;
+}
+
+.expense-item > .expense-card {
   min-height: 0;
   overflow: hidden;
-  padding: 1.05rem 0;
-  border-bottom: 1px solid var(--rule);
 }
 
 .expense-item.is-collapsing {
   grid-template-rows: 0fr;
+  margin-top: 0;
   opacity: 0;
-}
-
-.expense-item.is-collapsing .expense-row {
   pointer-events: none;
 }
 
-.row-main {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
+.expense-card {
+  --card-color: var(--gold);
+  border: 2px solid #06281f;
+  border-radius: 22px;
+  background: var(--card-color);
+  color: #06281f;
+  transform: rotate(-0.5deg);
+  transition: transform 180ms ease;
 }
 
-.row-title {
-  font-weight: 500;
+.expense-item:nth-child(even) .expense-card {
+  transform: rotate(0.55deg);
+}
+
+.expense-item .expense-card:hover,
+.expense-item .expense-card.is-open {
+  transform: none;
+}
+
+.expense-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 4.4rem;
+  padding: 0.8rem 0.85rem;
+  border: 0;
+  background: transparent;
+  color: #06281f;
+  text-align: left;
+}
+
+.expense-toggle:focus-visible {
+  outline: 3px solid #06281f;
+  outline-offset: -5px;
+  border-radius: 18px;
+}
+
+.expense-card-main {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.expense-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #06281f;
+  font-family: var(--font-head);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.15;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.row-amount {
-  margin-left: auto;
-  color: var(--ink);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.row-meta {
-  margin: 0.2rem 0 0;
-  color: var(--soft);
-  font-size: 0.86rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.row-actions {
+.expense-card-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 1rem;
-  margin-top: 0.35rem;
+  gap: 0.15rem 0.4rem;
+  color: #06281f;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.expense-card-faces {
+  display: inline-flex;
+  align-items: center;
+}
+
+.expense-card-faces .face-avatar + .face-avatar {
+  margin-left: -0.45rem;
+}
+
+.expense-card-side {
+  display: grid;
+  justify-items: end;
+  gap: 0.05rem;
+}
+
+.expense-card-amount {
+  color: #06281f;
+  font-family: var(--font-head);
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.expense-card-caret {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 200ms ease;
+}
+
+.expense-toggle[aria-expanded='true'] .expense-card-caret {
+  transform: rotate(180deg);
+}
+
+.expense-detail {
+  margin: 0 0.35rem;
+  padding: 0.65rem 0.5rem 0.85rem;
+  border-top: 2px dashed rgba(6, 40, 31, 0.35);
+  color: #06281f;
+}
+
+.expense-detail-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.expense-split-list {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0.3rem 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.expense-split-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.expense-split-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.expense-split-share {
+  margin-left: auto;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.expense-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  margin-top: 0.3rem;
+}
+
+.expense-detail .text-button,
+.expense-detail .text-danger {
+  color: #06281f;
+  text-decoration-color: rgba(6, 40, 31, 0.45);
+}
+
+.expense-detail .hold-fill {
+  background: rgba(6, 40, 31, 0.22);
 }
 
 /* Hold-to-confirm delete */
@@ -1109,7 +1287,7 @@ button {
   overflow: hidden;
   isolation: isolate;
   padding: 0.3rem 0.55rem;
-  border-radius: 3px;
+  border-radius: 8px;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -1133,47 +1311,40 @@ button {
   position: relative;
 }
 
-/* Settle-up sentences and payments */
-.sentence-list {
-  margin: 0.85rem 0 0;
-  padding: 0;
-  list-style: none;
+/* ---------- Empty and error states ---------- */
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1.6rem 1rem;
+  text-align: center;
 }
 
-.sentence-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.15rem 0.9rem;
-  padding: 0.55rem 0;
-  border-bottom: 1px solid var(--rule);
+.empty-state .coin-mascot {
+  width: 6.2rem;
+  margin-bottom: 0.2rem;
 }
 
-.sentence {
+.empty-title {
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.empty-state .empty-note {
   margin: 0;
-  font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
-.sentence-amount {
-  font-weight: 600;
-  white-space: nowrap;
-}
+/* ---------- Settle up: torn receipt ---------- */
 
-.payment-row {
-  display: block;
-  padding: 0.7rem 0;
-}
-
-/* Perforated receipt edge: only on the settle-up list. */
 .settle-receipt {
-  --perf-size: 26px;
-  --perf-hole: 8px;
-  margin-top: 1.15rem;
-  padding: 1.45rem 1.25rem;
-  background: var(--receipt);
+  --perf-size: 30px;
+  --perf-hole: 10px;
+  margin-top: 0.9rem;
+  padding: 1.5rem 1.05rem 1.55rem;
+  background: var(--card);
   -webkit-mask-image:
     radial-gradient(
       circle at 50% 0,
@@ -1212,37 +1383,98 @@ button {
   mask-repeat: repeat-x;
 }
 
-.settle-receipt .receipt-list {
+.receipt-list {
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.settle-receipt .sentence-row {
-  border-bottom: 1px dashed var(--rule);
+.receipt-row {
+  padding: 0.8rem 0 0.75rem;
+  border-bottom: 2px dashed var(--rule);
 }
 
-.settle-receipt .sentence-row:last-child {
+.receipt-row:first-child {
+  padding-top: 0.15rem;
+}
+
+.receipt-row:last-child {
+  padding-bottom: 0.1rem;
   border-bottom: 0;
+}
+
+.receipt-transfer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1rem minmax(0, 1.35fr) 1rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.receipt-person {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.receipt-name {
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.receipt-arrow {
+  width: 1rem;
+  height: 0.7rem;
+  color: var(--soft);
+}
+
+.receipt-amount {
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: clamp(0.98rem, 3.9vw, 1.35rem);
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.receipt-use {
+  display: flex;
+  margin: 0.3rem auto 0;
+  min-height: 2.4rem;
+  font-size: 0.82rem;
+  font-weight: 800;
 }
 
 /* "All settled up" with a drawn tick */
 .settled-stamp {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.85rem 0 0.4rem;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+  padding: 1.2rem 1rem;
+}
+
+.settled-stamp .coin-mascot {
+  width: 5.2rem;
 }
 
 .settled-text {
   font-family: var(--font-head);
-  font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.45rem, 5.5vw, 1.9rem);
+  font-weight: 800;
 }
 
 .drawn-check {
   flex: none;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.2rem;
+  height: 2.2rem;
   color: var(--get);
 }
 
@@ -1272,21 +1504,95 @@ button {
   }
 }
 
-/* ---------- Members, balances and invites ---------- */
+/* ---------- Payments ---------- */
 
-.member-list-top {
-  margin-top: 0.85rem;
-  border-top: 1px solid var(--rule);
+.payment-form {
+  display: grid;
+  gap: 0.95rem;
+  margin: 0.85rem 0 0.25rem;
+}
+
+.payment-form .field input,
+.payment-form .field select,
+.sheet-panel .field input,
+.sheet-panel .field select,
+.panel-card .invite-link-input {
+  border: 2px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.payment-form .form-actions {
+  margin-top: 0.1rem;
+}
+
+.payment-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-row {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.65rem 0;
+  border-bottom: 2px dashed var(--rule);
+}
+
+.payment-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.1rem;
+}
+
+.payment-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.payment-amount {
+  margin-left: auto;
+  font-family: var(--font-head);
+  font-size: 1rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.row-meta {
+  margin: 0.15rem 0 0;
+  color: var(--soft);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Members and balances ---------- */
+
+.member-list {
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .member-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.15rem 1rem;
-  padding: 0.9rem 0;
-  border-bottom: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0;
+  border-bottom: 2px dashed var(--rule);
+}
+
+.member-row:first-child {
+  padding-top: 0.2rem;
+}
+
+.member-row:last-child {
+  padding-bottom: 0.1rem;
+  border-bottom: 0;
 }
 
 .member-identity {
@@ -1295,26 +1601,24 @@ button {
   min-width: 0;
 }
 
-.member-row:last-child {
-  border-bottom: 0;
-}
-
 .member-name {
   color: var(--ink);
-  font-weight: 500;
+  font-size: 0.95rem;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
 .member-email {
   color: var(--soft);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   overflow-wrap: anywhere;
 }
 
 .balance-amount {
   margin-left: auto;
   color: var(--ink);
-  font-size: 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
   text-align: right;
@@ -1333,26 +1637,29 @@ button {
   color: var(--soft);
 }
 
+/* ---------- Invites ---------- */
+
 .invite-created {
   display: grid;
   gap: 0.45rem;
-  margin: 0.85rem 0 1.15rem;
-  padding: 0.2rem 0 0.25rem 0.9rem;
-  border-left: 3px solid var(--get);
+  margin: 0.9rem 0 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 2px dashed var(--get);
+  border-radius: 18px;
 }
 
 .invite-created label {
   color: var(--ink);
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .success-text {
   margin: 0;
   color: var(--get);
-  font-size: 0.92rem;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.4;
 }
 
 .invite-link-row {
@@ -1368,6 +1675,12 @@ button {
   font-size: 0.9rem;
 }
 
+.invite-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .invite-row {
   display: flex;
   flex-wrap: wrap;
@@ -1375,31 +1688,174 @@ button {
   justify-content: space-between;
   gap: 0.15rem 0.9rem;
   padding: 0.55rem 0;
+  border-bottom: 2px dashed var(--rule);
+}
+
+.invite-row:last-child {
+  border-bottom: 0;
 }
 
 .invite-meta {
   color: var(--soft);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   line-height: 1.5;
 }
 
-/* ---------- Forms (ledger blocks and sheets) ---------- */
+/* ---------- Add expense: fixed round gold button ---------- */
+
+.fab {
+  position: fixed;
+  right: calc(max(0px, (100vw - 69rem) / 2) + 1rem);
+  bottom: calc(1.15rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.05rem;
+  width: 5.7rem;
+  height: 5.7rem;
+  padding: 0.35rem;
+  border: 3px solid #06281f;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #06281f;
+  text-align: center;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.fab:hover {
+  background: #f7cf6f;
+  transform: translateY(-2px);
+}
+
+.fab:active {
+  transform: translateY(1px);
+}
+
+.fab:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.fab-plus {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.fab-label {
+  max-width: 4.3rem;
+  font-family: var(--font-head);
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.02;
+}
+
+/* ---------- Skeleton loading ---------- */
+
+.skeleton {
+  display: block;
+  border-radius: 10px;
+  background: var(--skeleton);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton-block {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.skeleton-row {
+  display: grid;
+  align-content: center;
+  gap: 0.55rem;
+  height: 4.9rem;
+  padding: 0.9rem 1rem;
+  border-radius: 22px;
+  background: var(--skeleton);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-line {
+  width: 100%;
+  height: 0.8rem;
+  background: var(--skeleton-line);
+  animation: none;
+}
+
+.skeleton-line-main {
+  width: 58%;
+}
+
+.skeleton-line-short {
+  width: 34%;
+}
+
+.skeleton-title {
+  width: 9rem;
+  height: 1.7rem;
+}
+
+.skeleton-figure {
+  width: 10rem;
+  height: 2.1rem;
+}
+
+.skeleton-hero {
+  height: 13.5rem;
+  border-radius: 28px 28px 0 0;
+}
+
+.skeleton-tabbar {
+  width: 100%;
+  height: 3rem;
+  border-radius: 999px;
+}
+
+.group-skeleton {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0.2rem 0 0;
+}
+
+/* ---------- Ledger lists (groups screen) ---------- */
+
+.ledger-rows {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledger-row {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* ---------- Forms (groups and invites) ---------- */
 
 .ledger-form {
   display: grid;
   gap: 1.05rem;
   margin: 0.25rem 0 1.1rem;
   padding: 1.15rem 0 1.25rem;
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
 }
 
 .groups-form {
   margin-top: 0;
-}
-
-.payment-form {
-  margin-top: 0.25rem;
 }
 
 .participant-field {
@@ -1424,27 +1880,32 @@ button {
 .check-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  min-height: 2.75rem;
+  gap: 0.6rem;
+  min-height: 2.85rem;
   padding: 0.4rem 0.1rem;
   border-bottom: 1px solid var(--rule);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 700;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
+.sheet-panel .check-row {
+  border-bottom: 2px dashed var(--rule);
+}
+
 .check-row input {
   flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.2rem;
+  height: 1.2rem;
   margin: 0;
-  accent-color: var(--get);
+  accent-color: var(--emerald);
 }
 
 .check-row:focus-within {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+  border-radius: 8px;
 }
 
 .share-list {
@@ -1466,7 +1927,7 @@ button {
 .share-name {
   color: var(--ink);
   font-size: 0.92rem;
-  font-weight: 500;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
@@ -1478,7 +1939,7 @@ button {
 
 .share-input {
   width: 7.5rem;
-  min-height: 2.5rem;
+  min-height: 2.6rem;
   padding: 0.45rem 0.65rem;
   font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
@@ -1489,7 +1950,7 @@ button {
   width: 1rem;
   color: var(--soft);
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .share-error {
@@ -1524,7 +1985,7 @@ button {
 
 .group-link:hover .group-link-title {
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
 }
 
@@ -1535,9 +1996,8 @@ button {
 
 .group-link-title {
   font-family: var(--font-head);
-  font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 1.4rem;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
@@ -1593,9 +2053,9 @@ button {
   flex-direction: column;
   width: 100%;
   max-height: 92dvh;
-  border-top: 1px solid var(--ink);
-  border-radius: 14px 14px 0 0;
-  background: var(--paper);
+  border-top: 3px solid var(--outline);
+  border-radius: 28px 28px 0 0;
+  background: var(--card);
   color: var(--ink);
   animation: sheet-up 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
@@ -1616,7 +2076,7 @@ button {
 .sheet-grab {
   flex: none;
   width: 2.75rem;
-  height: 4px;
+  height: 5px;
   margin: 0.55rem auto 0.15rem;
   border-radius: 999px;
   background: var(--rule);
@@ -1628,41 +2088,46 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.35rem 1.15rem 0.35rem 1.25rem;
-  border-bottom: 1px solid var(--rule);
+  padding: 0.35rem 1.15rem 0.6rem 1.25rem;
+  border-bottom: 2px dashed var(--rule);
 }
 
 .sheet-title {
   font-family: var(--font-head);
-  font-size: 1.4rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: 1.5rem;
+  font-weight: 800;
 }
 
 .sheet-close {
   flex: none;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.8rem;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 800;
 }
 
 .sheet-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 1.15rem 1.25rem 1.5rem;
+  padding: 1.1rem 1.15rem 1.5rem;
   overscroll-behavior: contain;
 }
 
 .sheet-form {
   display: grid;
-  gap: 1.1rem;
+  gap: 1rem;
 }
 
 .sheet-actions {
   position: sticky;
   bottom: -1.5rem;
-  margin: 0.15rem -1.25rem -1.5rem;
-  padding: 0.9rem 1.25rem 1.15rem;
-  border-top: 1px solid var(--rule);
-  background: var(--paper);
+  margin: 0.15rem -1.15rem -1.5rem;
+  padding: 0.85rem 1.15rem 1.15rem;
+  border-top: 2px dashed var(--rule);
+  background: var(--card);
 }
 
 /* ---------- Wide screens ---------- */
@@ -1682,6 +2147,10 @@ button {
     padding: 0 2rem 5rem;
   }
 
+  .ledger-page {
+    padding: 0 1.6rem 8.5rem;
+  }
+
   .topbar {
     padding-top: 1.4rem;
   }
@@ -1690,24 +2159,22 @@ button {
     padding: 1.5rem 0 1.9rem;
   }
 
-  .group-bar {
-    padding: 0.6rem 0 1rem;
+  .group-hero {
+    padding: 1.45rem 1.6rem 0;
   }
 
-  .group-bar-head {
-    gap: 0.4rem;
+  .group-hero .coin-mascot {
+    width: 6.8rem;
   }
 
-  .group-bar .group-title {
-    font-size: 1.7rem;
+  .torn-edge {
+    width: calc(100% + 3.2rem);
+    height: 32px;
+    margin: 0.9rem -1.6rem -1px;
   }
 
-  .balance-label {
-    font-size: 1.1rem;
-  }
-
-  .balance-figure {
-    font-size: clamp(3.4rem, 8.5vw, 5.4rem);
+  .panel-card {
+    padding: 1.4rem 1.35rem;
   }
 
   .ledger-section {
@@ -1720,28 +2187,26 @@ button {
     padding-top: 2.1rem;
   }
 
-  .section-title {
-    font-size: 1.7rem;
+  .expense-toggle {
+    padding: 0.85rem 1rem;
   }
 
-  .date-group {
-    margin-top: 1.9rem;
+  .expense-card-title {
+    font-size: 1.18rem;
   }
 
-  .expense-item > .expense-row {
-    padding: 1.2rem 0;
-  }
-
-  .row-title {
-    font-size: 1.04rem;
+  .expense-detail {
+    margin: 0 0.5rem;
+    padding: 0.7rem 0.6rem 0.9rem;
   }
 
   .settle-receipt {
-    padding: 1.7rem 1.75rem;
+    padding: 1.8rem 1.5rem 1.85rem;
   }
 
-  .member-row {
-    padding: 1.05rem 0;
+  .receipt-person .face-avatar {
+    width: 3.1rem;
+    height: 3.1rem;
   }
 
   .group-link {
@@ -1749,7 +2214,7 @@ button {
   }
 
   .group-link-title {
-    font-size: 1.5rem;
+    font-size: 1.6rem;
   }
 }
 
@@ -1764,8 +2229,8 @@ button {
     max-height: none;
     height: 100dvh;
     border-top: 0;
-    border-left: 1px solid var(--rule);
-    border-radius: 0;
+    border-left: 3px solid var(--outline);
+    border-radius: 28px 0 0 28px;
     animation: sheet-side 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 
@@ -1774,11 +2239,11 @@ button {
   }
 
   .sheet-head {
-    padding: 1.15rem 1.5rem 1rem;
+    padding: 1.35rem 1.5rem 1rem;
   }
 
   .sheet-title {
-    font-size: 1.6rem;
+    font-size: 1.7rem;
   }
 
   .sheet-body {
@@ -1786,8 +2251,8 @@ button {
   }
 
   .sheet-actions {
-    bottom: -1.75rem;
-    margin: 0.25rem -1.5rem -1.75rem;
+    bottom: -2rem;
+    margin: 0.25rem -1.5rem -2rem;
     padding: 1rem 1.5rem 1.35rem;
   }
 }
@@ -1801,6 +2266,87 @@ button {
   }
 }
 
+@media (max-width: 440px) {
+  .member-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0.2rem;
+  }
+
+  .member-row .balance-amount {
+    grid-column: 2;
+    margin-left: 0;
+    text-align: left;
+    white-space: normal;
+  }
+}
+
+@media (min-width: 1000px) {
+  .tab-panel {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.75rem;
+    margin-top: 1.4rem;
+  }
+
+  .expenses-aside {
+    display: block;
+  }
+
+  .group-hero {
+    padding: 1.7rem 2rem 0;
+  }
+
+  .torn-edge {
+    width: calc(100% + 4rem);
+    height: 38px;
+    margin: 1rem -2rem -1px;
+  }
+
+  .group-hero .coin-mascot {
+    width: 9.5rem;
+    margin-top: -0.5rem;
+  }
+
+  .balance-label {
+    font-size: 1.5rem;
+  }
+
+  .balance-figure {
+    font-size: 5rem;
+  }
+
+  .group-hero .tabbar {
+    max-width: 34rem;
+  }
+
+  .expenses-aside {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .settle-section {
+    padding-top: 0.2rem;
+  }
+
+  .receipt-name {
+    font-size: 0.8rem;
+  }
+
+  .group-hero-top {
+    align-items: center;
+  }
+
+  .fab {
+    width: 6.5rem;
+    height: 6.5rem;
+  }
+
+  .fab-label {
+    max-width: 4.6rem;
+    font-size: 0.95rem;
+  }
+}
+
 /* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1808,8 +2354,13 @@ button {
   .tab,
   .roll-strip,
   .expense-item,
+  .expense-card,
+  .expense-card-caret,
   .sheet-panel,
-  .skeleton {
+  .skeleton,
+  .skeleton-row,
+  .fab,
+  .coin-mascot {
     transition: none !important;
     animation: none !important;
   }

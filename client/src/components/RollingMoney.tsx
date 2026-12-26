@@ -11,7 +11,7 @@ export function RollingMoney({ text }: { text: string }) {
             <span key={index} className="roll-slot">
               <span
                 className="roll-strip"
-                style={{ transform: `translateY(${-digit}em)` }}
+                style={{ transform: `translateY(calc(var(--roll-step, 1em) * ${-digit}))` }}
               >
                 {'0123456789'.split('').map((item, itemIndex) => (
                   <span key={itemIndex} className="roll-digit">

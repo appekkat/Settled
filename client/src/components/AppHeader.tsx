@@ -29,12 +29,7 @@ export function AppHeader({ user, onLoggedOut }: AppHeaderProps) {
         Skip to main content
       </a>
       <header className="topbar">
-        <div className="brand topbar-brand">
-        <span className="brand-mark brand-mark-small" aria-hidden="true">
-          ₹
-        </span>
         <span className="topbar-title">Settled</span>
-      </div>
         <div className="topbar-account">
           <span className="topbar-name" title={user.name}>
             {user.name}

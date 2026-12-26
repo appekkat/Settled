@@ -159,9 +159,9 @@ export function GroupPage({
 
   function shell(content: React.ReactNode) {
     return (
-      <div className="app-page">
+      <div className="app-page ledger-page">
         <AppHeader user={user} onLoggedOut={onLoggedOut} />
-        <main className="app-content group-layout" id="main-content" tabIndex={-1}>
+        <main className="ledger" id="main-content" tabIndex={-1}>
           <Link to="/groups" navigate={navigate} className="back-link">
             ← All groups
           </Link>
@@ -173,7 +173,7 @@ export function GroupPage({
 
   if (status === 'loading') {
     return shell(
-      <section className="card group-full" aria-live="polite" aria-busy="true">
+      <section className="ledger-section" aria-live="polite" aria-busy="true">
         <div className="status status-checking" role="status">
           <span className="status-dot" aria-hidden="true" />
           <span>Loading the group…</span>
@@ -184,13 +184,14 @@ export function GroupPage({
 
   if (status === 'not-found') {
     return shell(
-      <section className="card group-full" aria-labelledby="group-missing-title">
-        <p className="eyebrow">Groups</p>
-        <h1 id="group-missing-title" className="title">
+      <section className="ledger-section" aria-labelledby="group-missing-title">
+        <h1 id="group-missing-title" className="group-title">
           Group not found
         </h1>
-        <p className="lead">This group does not exist, or you are not a member.</p>
-        <Link to="/groups" navigate={navigate} className="button-primary button-link">
+        <p className="section-note">
+          This group does not exist, or you are not a member.
+        </p>
+        <Link to="/groups" navigate={navigate} className="button-secondary button-link">
           Back to your groups
         </Link>
       </section>,
@@ -199,8 +200,7 @@ export function GroupPage({
 
   if (status === 'error' || !group) {
     return shell(
-      <section className="card group-full">
-        <p className="eyebrow">Groups</p>
+      <section className="ledger-section">
         <p className="form-error" role="alert">
           {loadError || 'Something went wrong. Try again.'}
         </p>
@@ -217,31 +217,44 @@ export function GroupPage({
 
   return shell(
     <>
-      <section className="card" aria-labelledby="group-title">
-        <p className="eyebrow">Group</p>
-        <h1 id="group-title" className="title">
+      <header className="group-head">
+        <h1 id="group-title" className="group-title">
           {group.name}
         </h1>
-        <p className="lead lead-tight">
+        <p className="group-meta">
           {group.members.length === 1 ? '1 member' : `${group.members.length} members`}
         </p>
-        <button
-          type="button"
-          className="button-primary"
-          onClick={handleCreateInvite}
-          disabled={creating}
-        >
-          {creating ? 'Creating invite link…' : 'Create invite link'}
-        </button>
+      </header>
+
+      <ExpensesPanel user={user} group={group} onSessionExpired={onSessionExpired} />
+
+      <section className="ledger-section" aria-labelledby="invites-title">
+        <div className="section-head">
+          <h2 id="invites-title" className="section-title">
+            Invite people
+          </h2>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={handleCreateInvite}
+            disabled={creating}
+          >
+            {creating ? 'Creating invite link…' : 'Create invite link'}
+          </button>
+        </div>
+        <p className="section-note">
+          For safety, the full link shows only when it is created. The server keeps only a
+          hash. Any member can revoke an active link.
+        </p>
 
         {actionError && (
-          <p className="form-error error-gap" role="alert">
+          <p className="form-error" role="alert">
             {actionError}
           </p>
         )}
 
         {createdInvite && (
-          <div className="created-invite" role="status">
+          <div className="invite-created" role="status">
             <p className="success-text">
               Invite link created. Share it with anyone you want to add.
             </p>
@@ -275,24 +288,14 @@ export function GroupPage({
             )}
           </div>
         )}
-      </section>
 
-      <ExpensesPanel user={user} group={group} onSessionExpired={onSessionExpired} />
-
-      <section className="card" aria-labelledby="invites-title">
-        <h2 id="invites-title" className="card-heading">
-          Active invite links
-        </h2>
-        <p className="card-text">
-          For safety, the full link shows only when it is created. The server keeps only a
-          hash. Any member can revoke an active link.
-        </p>
+        <h3 className="subheading">Active invite links</h3>
         {invites.length === 0 ? (
-          <p className="card-text empty-note">No active invite links.</p>
+          <p className="empty-note">No active invite links.</p>
         ) : (
-          <ul className="invite-list">
+          <ul className="ledger-rows">
             {invites.map((invite) => (
-              <li key={invite.id} className="invite-row">
+              <li key={invite.id} className="ledger-row invite-row">
                 <span className="invite-meta">
                   Created {formatDateTime(invite.createdAt)}
                   <br />
@@ -300,7 +303,7 @@ export function GroupPage({
                 </span>
                 <button
                   type="button"
-                  className="button-secondary button-small button-danger"
+                  className="text-button text-danger"
                   onClick={() => handleRevoke(invite.id)}
                   disabled={revokingId === invite.id}
                   aria-label={`Revoke invite link created ${formatDateTime(invite.createdAt)}`}
@@ -313,11 +316,11 @@ export function GroupPage({
         )}
       </section>
 
-      <section className="card" aria-labelledby="members-title">
-        <h2 id="members-title" className="card-heading">
+      <section className="ledger-section" aria-labelledby="members-title">
+        <h2 id="members-title" className="section-title">
           Members
         </h2>
-        <ul className="member-list">
+        <ul className="ledger-rows member-list-top">
           {group.members.map((member) => (
             <li key={member.id} className="member-row">
               <span className="member-name">

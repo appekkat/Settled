@@ -3877,3 +3877,184 @@ body {
     border-color: var(--control-border);
   }
 }
+
+/* ---------- Live edit warning and UPI settling ---------- */
+
+.conflict-warning {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  background: var(--cream);
+  color: #06281f;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.8rem;
+  margin-top: 0.5rem;
+}
+
+.receipt-actions .receipt-use {
+  margin: 0;
+}
+
+.receipt-pay,
+.receipt-got {
+  min-height: 2.4rem;
+  padding: 0.35rem 1.1rem;
+  font-weight: 800;
+}
+
+.upi-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+}
+
+.upi-current-label {
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.upi-value {
+  font-family: var(--font-head);
+  font-size: 1.15rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.upi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin-top: 0.75rem;
+}
+
+.upi-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.upi-form .form-actions {
+  margin-top: 0.1rem;
+}
+
+.upi-message {
+  margin-top: 0.65rem;
+}
+
+.pay-sheet,
+.confirm-sheet {
+  display: grid;
+  gap: 1rem;
+}
+
+.pay-head {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.pay-who {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.pay-name {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.pay-amount {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: clamp(1.7rem, 8vw, 2.3rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.pay-upi-block {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.85rem;
+  border: 2px dashed var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.pay-upi-label {
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pay-upi-id {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 1.15rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pay-copy-status {
+  font-weight: 700;
+}
+
+.pay-qr-card {
+  width: min(100%, 15rem);
+  margin: 0.25rem auto 0;
+  padding: 0.6rem;
+  border: 3px solid var(--outline);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.qr-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.pay-hint {
+  text-align: center;
+}
+
+.pay-missing {
+  margin: 0;
+}
+
+.confirm-lead {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}

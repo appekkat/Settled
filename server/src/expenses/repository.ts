@@ -1,4 +1,5 @@
 import { withTransaction, type Queryable } from '../db/queryable.js';
+import { simplifyDebts } from '../settlements/settle-up.js';
 import type { SplitShare } from './split.js';
 
 export type SplitMethod = 'equal' | 'exact' | 'percentage';
@@ -48,6 +49,19 @@ export interface CreatePaymentInput {
   recordedBy: string;
 }
 
+export interface ConfirmSettlementInput {
+  groupId: string;
+  fromUserId: string;
+  /** The receiver. This is always the signed-in user for a "Got it" confirmation. */
+  toUserId: string;
+  amountPaise: number;
+  recordedBy: string;
+}
+
+export type ConfirmSettlementResult =
+  | { ok: true; payment: Payment }
+  | { ok: false; reason: 'not_pending' | 'amount_changed'; currentAmountPaise: number | null };
+
 export interface SaveExpenseInput {
   groupId: string;
   description: string;
@@ -78,6 +92,11 @@ export interface ExpensesRepository {
   /** Recorded payments for the group, newest first. */
   listPaymentsForGroup(groupId: string): Promise<Payment[]>;
   createPayment(input: CreatePaymentInput): Promise<Payment>;
+  /**
+   * Records a settlement line when the receiver confirms it. Checks the current
+   * settle-up list in a transaction, so the same line cannot be recorded twice.
+   */
+  confirmSettlement(input: ConfirmSettlementInput): Promise<ConfirmSettlementResult>;
 }
 
 interface ExpenseRow {
@@ -98,21 +117,6 @@ interface SplitRow {
   user_id: string;
   share_paise: string | number;
   percent_bp: number | null;
-}
-
-interface BalanceRow {
-  user_id: string;
-  net_paise: string | number;
-}
-
-interface PaymentRow {
-  id: string;
-  group_id: string;
-  from_user_id: string;
-  to_user_id: string;
-  amount_paise: string | number;
-  recorded_by: string;
-  created_at: Date;
 }
 
 const EXPENSE_RETURNING = `id, group_id, description, amount_paise,
@@ -141,6 +145,89 @@ function toSplits(shares: SplitShare[]): ExpenseSplit[] {
     sharePaise: share.sharePaise,
     percentBp: share.percentBp,
   }));
+}
+
+interface BalanceRow {
+  user_id: string;
+  net_paise: string | number;
+}
+
+interface PaymentRow {
+  id: string;
+  group_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  amount_paise: string | number;
+  recorded_by: string;
+  created_at: Date;
+}
+
+async function queryGroupBalances(db: Queryable, groupId: string): Promise<MemberBalance[]> {
+  // Balances are always calculated on read:
+  // paid - owed + payments sent - payments received.
+  const result = await db.query(
+    `SELECT gm.user_id,
+            COALESCE(paid.total, 0) - COALESCE(owed.total, 0)
+              + COALESCE(sent.total, 0) - COALESCE(received.total, 0) AS net_paise
+     FROM group_members gm
+     LEFT JOIN (
+       SELECT e.paid_by AS user_id, SUM(e.amount_paise) AS total
+       FROM expenses e
+       WHERE e.group_id = $1
+       GROUP BY e.paid_by
+     ) paid ON paid.user_id = gm.user_id
+     LEFT JOIN (
+       SELECT es.user_id, SUM(es.share_paise) AS total
+       FROM expense_splits es
+       WHERE es.group_id = $1
+       GROUP BY es.user_id
+     ) owed ON owed.user_id = gm.user_id
+     LEFT JOIN (
+       SELECT s.from_user_id AS user_id, SUM(s.amount_paise) AS total
+       FROM settlements s
+       WHERE s.group_id = $1
+       GROUP BY s.from_user_id
+     ) sent ON sent.user_id = gm.user_id
+     LEFT JOIN (
+       SELECT s.to_user_id AS user_id, SUM(s.amount_paise) AS total
+       FROM settlements s
+       WHERE s.group_id = $1
+       GROUP BY s.to_user_id
+     ) received ON received.user_id = gm.user_id
+     WHERE gm.group_id = $1
+     ORDER BY gm.joined_at ASC, gm.user_id ASC`,
+    [groupId],
+  );
+  return (result.rows as BalanceRow[]).map((row) => ({
+    userId: row.user_id,
+    netPaise: Number(row.net_paise),
+  }));
+}
+
+async function insertPayment(db: Queryable, input: CreatePaymentInput): Promise<Payment> {
+  const result = await db.query(
+    `INSERT INTO settlements (group_id, from_user_id, to_user_id, amount_paise, recorded_by)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, group_id, from_user_id, to_user_id, amount_paise, recorded_by, created_at`,
+    [
+      input.groupId,
+      input.fromUserId,
+      input.toUserId,
+      input.amountPaise,
+      input.recordedBy,
+    ],
+  );
+  const row = result.rows[0] as PaymentRow | undefined;
+  if (!row) throw new Error('Payment insert returned no row.');
+  return {
+    id: row.id,
+    groupId: row.group_id,
+    fromUserId: row.from_user_id,
+    toUserId: row.to_user_id,
+    amountPaise: Number(row.amount_paise),
+    recordedBy: row.recorded_by,
+    createdAt: row.created_at,
+  };
 }
 
 async function insertSplits(
@@ -270,45 +357,7 @@ export function createPgExpensesRepository(db: Queryable): ExpensesRepository {
     },
 
     async getGroupBalances(groupId) {
-      // Balances are always calculated on read:
-      // paid - owed + payments sent - payments received.
-      const result = await db.query(
-        `SELECT gm.user_id,
-                COALESCE(paid.total, 0) - COALESCE(owed.total, 0)
-                  + COALESCE(sent.total, 0) - COALESCE(received.total, 0) AS net_paise
-         FROM group_members gm
-         LEFT JOIN (
-           SELECT e.paid_by AS user_id, SUM(e.amount_paise) AS total
-           FROM expenses e
-           WHERE e.group_id = $1
-           GROUP BY e.paid_by
-         ) paid ON paid.user_id = gm.user_id
-         LEFT JOIN (
-           SELECT es.user_id, SUM(es.share_paise) AS total
-           FROM expense_splits es
-           WHERE es.group_id = $1
-           GROUP BY es.user_id
-         ) owed ON owed.user_id = gm.user_id
-         LEFT JOIN (
-           SELECT s.from_user_id AS user_id, SUM(s.amount_paise) AS total
-           FROM settlements s
-           WHERE s.group_id = $1
-           GROUP BY s.from_user_id
-         ) sent ON sent.user_id = gm.user_id
-         LEFT JOIN (
-           SELECT s.to_user_id AS user_id, SUM(s.amount_paise) AS total
-           FROM settlements s
-           WHERE s.group_id = $1
-           GROUP BY s.to_user_id
-         ) received ON received.user_id = gm.user_id
-         WHERE gm.group_id = $1
-         ORDER BY gm.joined_at ASC, gm.user_id ASC`,
-        [groupId],
-      );
-      return (result.rows as BalanceRow[]).map((row) => ({
-        userId: row.user_id,
-        netPaise: Number(row.net_paise),
-      }));
+      return queryGroupBalances(db, groupId);
     },
 
     async listPaymentsForGroup(groupId) {
@@ -331,29 +380,41 @@ export function createPgExpensesRepository(db: Queryable): ExpensesRepository {
     },
 
     async createPayment(input) {
-      const result = await db.query(
-        `INSERT INTO settlements (group_id, from_user_id, to_user_id, amount_paise, recorded_by)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, group_id, from_user_id, to_user_id, amount_paise, recorded_by, created_at`,
-        [
-          input.groupId,
-          input.fromUserId,
-          input.toUserId,
-          input.amountPaise,
-          input.recordedBy,
-        ],
-      );
-      const row = result.rows[0] as PaymentRow | undefined;
-      if (!row) throw new Error('Payment insert returned no row.');
-      return {
-        id: row.id,
-        groupId: row.group_id,
-        fromUserId: row.from_user_id,
-        toUserId: row.to_user_id,
-        amountPaise: Number(row.amount_paise),
-        recordedBy: row.recorded_by,
-        createdAt: row.created_at,
-      };
+      return insertPayment(db, input);
+    },
+
+    async confirmSettlement(input) {
+      return withTransaction(db, async (tx) => {
+        // Lock the group row. Two confirmations for the same line run one after
+        // the other, so the second one sees the new balances and cannot record
+        // the payment again.
+        await tx.query('SELECT id FROM groups WHERE id = $1 FOR UPDATE', [input.groupId]);
+
+        const balances = await queryGroupBalances(tx, input.groupId);
+        const transfer = simplifyDebts(balances).find(
+          (item) =>
+            item.fromUserId === input.fromUserId && item.toUserId === input.toUserId,
+        );
+        if (!transfer) {
+          return { ok: false, reason: 'not_pending', currentAmountPaise: null };
+        }
+        if (transfer.amountPaise !== input.amountPaise) {
+          return {
+            ok: false,
+            reason: 'amount_changed',
+            currentAmountPaise: transfer.amountPaise,
+          };
+        }
+
+        const payment = await insertPayment(tx, {
+          groupId: input.groupId,
+          fromUserId: input.fromUserId,
+          toUserId: input.toUserId,
+          amountPaise: input.amountPaise,
+          recordedBy: input.recordedBy,
+        });
+        return { ok: true, payment };
+      });
     },
   };
 }

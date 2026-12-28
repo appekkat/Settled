@@ -10,7 +10,10 @@ import { createPgExpensesRepository, type ExpensesRepository } from './expenses/
 import { createExpensesRouter } from './expenses/routes.js';
 import { createPgGroupsRepository, type GroupsRepository } from './groups/repository.js';
 import { createGroupsRouter, createInvitesRouter } from './groups/routes.js';
+import { LiveHub } from './live/hub.js';
+import { createLiveRouter } from './live/routes.js';
 import { createSettlementsRouter } from './settlements/routes.js';
+import { createUpiRouter } from './upi/routes.js';
 
 export type Database = Queryable;
 
@@ -38,6 +41,8 @@ export interface AppOptions {
   auth?: Partial<AuthOptions>;
   groups?: GroupsOptions;
   expenses?: ExpensesOptions;
+  /** In-memory live change hub. Tests can pass one with short timers. */
+  live?: LiveHub;
 }
 
 interface RequestError extends Error {
@@ -54,6 +59,7 @@ export function createApp({
   auth,
   groups,
   expenses,
+  live,
 }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
@@ -65,13 +71,19 @@ export function createApp({
   const authRepository = auth?.repository ?? createPgAuthRepository(db);
   const groupsRepository = groups?.repository ?? createPgGroupsRepository(db);
   const expensesRepository = expenses?.repository ?? createPgExpensesRepository(db);
+  const liveHub = live ?? new LiveHub();
 
   app.use(
     '/api/auth',
     createAuthRouter({
       ...auth,
       repository: authRepository,
+      live: liveHub,
     }),
+  );
+  app.use(
+    '/api/me/upi',
+    createUpiRouter({ authRepository, groupsRepository, live: liveHub }),
   );
   app.use(
     '/api/groups',
@@ -79,6 +91,7 @@ export function createApp({
       repository: expensesRepository,
       groupsRepository,
       authRepository,
+      live: liveHub,
     }),
   );
   app.use(
@@ -87,10 +100,21 @@ export function createApp({
       repository: expensesRepository,
       groupsRepository,
       authRepository,
+      live: liveHub,
     }),
   );
-  app.use('/api/groups', createGroupsRouter({ repository: groupsRepository, authRepository }));
-  app.use('/api/invites', createInvitesRouter({ repository: groupsRepository, authRepository }));
+  app.use(
+    '/api/groups',
+    createLiveRouter({ repository: groupsRepository, authRepository, hub: liveHub }),
+  );
+  app.use(
+    '/api/groups',
+    createGroupsRouter({ repository: groupsRepository, authRepository, live: liveHub }),
+  );
+  app.use(
+    '/api/invites',
+    createInvitesRouter({ repository: groupsRepository, authRepository, live: liveHub }),
+  );
 
   app.get('/api/health', async (_req: Request, res: Response) => {
     try {

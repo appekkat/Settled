@@ -32,13 +32,25 @@ export class EmailTakenError extends Error {
   }
 }
 
+export interface SessionRecord {
+  user: UserRecord;
+  expiresAt: Date;
+}
+
 export interface AuthRepository {
   createUser(input: CreateUserInput): Promise<UserRecord>;
   findUserByEmail(email: string): Promise<UserRecord | null>;
   createSession(input: CreateSessionInput): Promise<void>;
   /** Returns the user only when the session exists and has not expired. */
   findUserBySessionTokenHash(tokenHash: string): Promise<UserRecord | null>;
+  /** Returns the user and expiry time only when the session exists and has not expired. */
+  findSessionByTokenHash(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** The user's own UPI ID, or null when it is not set. */
+  findUpiId(userId: string): Promise<string | null>;
+  /** UPI IDs for the given users. Users without an ID are left out of the map. */
+  findUpiIds(userIds: string[]): Promise<Map<string, string>>;
+  updateUpiId(userId: string, upiId: string | null): Promise<void>;
 }
 
 export function toPublicUser(user: UserRecord): PublicUser {
@@ -117,6 +129,44 @@ export function createPgAuthRepository(db: Queryable): AuthRepository {
       );
       const row = result.rows[0] as UserRow | undefined;
       return row ? toUserRecord(row) : null;
+    },
+
+    async findSessionByTokenHash(tokenHash) {
+      const result = await db.query(
+        `SELECT u.id, u.email, u.name, u.password_hash, s.expires_at
+         FROM sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token_hash = $1 AND s.expires_at > now()`,
+        [tokenHash],
+      );
+      const row = result.rows[0] as (UserRow & { expires_at: Date }) | undefined;
+      if (!row) return null;
+      return { user: toUserRecord(row), expiresAt: row.expires_at };
+    },
+
+    async findUpiId(userId) {
+      const result = await db.query('SELECT upi_id FROM users WHERE id = $1', [userId]);
+      const row = result.rows[0] as { upi_id: string | null } | undefined;
+      return row?.upi_id ?? null;
+    },
+
+    async findUpiIds(userIds) {
+      const ids = [...new Set(userIds)];
+      const map = new Map<string, string>();
+      if (ids.length === 0) return map;
+      const result = await db.query(
+        `SELECT id, upi_id FROM users
+         WHERE id = ANY($1::uuid[]) AND upi_id IS NOT NULL`,
+        [ids],
+      );
+      for (const row of result.rows as { id: string; upi_id: string }[]) {
+        map.set(row.id, row.upi_id);
+      }
+      return map;
+    },
+
+    async updateUpiId(userId, upiId) {
+      await db.query('UPDATE users SET upi_id = $2 WHERE id = $1', [userId, upiId]);
     },
 
     async deleteSession(tokenHash) {

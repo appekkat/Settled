@@ -10,17 +10,21 @@ import {
 } from 'react';
 import {
   ApiError,
+  confirmSettlement,
   createExpense,
   deleteExpense,
   fetchBalances,
   fetchExpenses,
+  fetchMyUpi,
   fetchPayments,
   fetchSettleUp,
   recordPayment,
   updateExpense,
+  updateMyUpi,
   type Expense,
   type ExpenseInput,
   type GroupDetails,
+  type LiveChangeEvent,
   type MemberBalance,
   type Payment,
   type SplitMethod,
@@ -39,6 +43,7 @@ import { CoinMascot, type CoinMood } from './CoinMascot';
 import { Dropdown, type DropdownOption } from './Dropdown';
 import { FaceAvatar, memberColorFor } from './FaceAvatar';
 import { HeroCoins, HeroWaves } from './HeroDecor';
+import { QrCode, buildUpiUri } from './QrCode';
 import { RollingMoney } from './RollingMoney';
 import { Sheet } from './Sheet';
 import { ButtonProgress, DrawnCheck, SkeletonRows } from './ui';
@@ -48,6 +53,10 @@ interface ExpensesPanelProps {
   group: GroupDetails;
   onSessionExpired: () => void;
   inviteSection: ReactNode;
+  /** Increases on every live change, tab wake or network return. */
+  liveTick?: number;
+  /** The latest live change signal, used to warn about edit conflicts. */
+  liveEvent?: (LiveChangeEvent & { seq: number }) | null;
 }
 
 type LedgerStatus = 'loading' | 'ready' | 'error';
@@ -257,7 +266,14 @@ function HoldToDelete({ description, busy, disabled, onConfirm }: HoldToDeletePr
   );
 }
 
-export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: ExpensesPanelProps) {
+export function ExpensesPanel({
+  user,
+  group,
+  onSessionExpired,
+  inviteSection,
+  liveTick = 0,
+  liveEvent = null,
+}: ExpensesPanelProps) {
   const [status, setStatus] = useState<LedgerStatus>('loading');
   const [loadError, setLoadError] = useState('');
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -294,10 +310,35 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
   const [deletingId, setDeletingId] = useState('');
   const [collapsingId, setCollapsingId] = useState('');
 
+  const [myUpiId, setMyUpiId] = useState<string | null>(null);
+  const [upiEditing, setUpiEditing] = useState(false);
+  const [upiText, setUpiText] = useState('');
+  const [upiError, setUpiError] = useState('');
+  const [upiSaving, setUpiSaving] = useState(false);
+  const [upiMessage, setUpiMessage] = useState('');
+  const [editConflict, setEditConflict] = useState<{
+    action: 'updated' | 'deleted';
+    actorId: string | null;
+  } | null>(null);
+  const [payLine, setPayLine] = useState<{
+    fromUserId: string;
+    toUserId: string;
+  } | null>(null);
+  const [payCopyMessage, setPayCopyMessage] = useState('');
+  const [confirmLine, setConfirmLine] = useState<{
+    fromUserId: string;
+    toUserId: string;
+  } | null>(null);
+  const [confirmError, setConfirmError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+
   const expensesRef = useRef(expenses);
   expensesRef.current = expenses;
   const collapsingRef = useRef<{ id: string; index: number } | null>(null);
   const collapseTimer = useRef<number | null>(null);
+  const ledgerSeq = useRef(0);
+  const lastLiveTick = useRef(liveTick);
+  const handledLiveSeq = useRef(0);
 
   useEffect(
     () => () => {
@@ -308,15 +349,21 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
   const loadLedger = useCallback(
     async (showLoading: boolean) => {
-      if (showLoading) setStatus('loading');
-      setLoadError('');
+      const seq = ++ledgerSeq.current;
+      if (showLoading) {
+        setStatus('loading');
+        setLoadError('');
+      }
       try {
-        const [expenseList, balanceList, transferList, paymentList] = await Promise.all([
-          fetchExpenses(group.id),
-          fetchBalances(group.id),
-          fetchSettleUp(group.id),
-          fetchPayments(group.id),
-        ]);
+        const [expenseList, balanceList, transferList, paymentList, myUpi] =
+          await Promise.all([
+            fetchExpenses(group.id),
+            fetchBalances(group.id),
+            fetchSettleUp(group.id),
+            fetchPayments(group.id),
+            fetchMyUpi(),
+          ]);
+        if (seq !== ledgerSeq.current) return;
         // A just-deleted row stays in place for its collapse animation.
         const hold = collapsingRef.current;
         let nextExpenses = expenseList;
@@ -331,16 +378,21 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
         setBalances(balanceList);
         setTransfers(transferList);
         setPayments(paymentList);
+        setMyUpiId(myUpi);
         setStatus('ready');
       } catch (error) {
+        if (seq !== ledgerSeq.current) return;
         if (error instanceof ApiError && error.status === 401) {
           onSessionExpired();
           return;
         }
-        setLoadError(
-          error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
-        );
-        setStatus('error');
+        // A quiet refresh keeps the old data on screen and does not flash an error.
+        if (showLoading) {
+          setLoadError(
+            error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
+          );
+          setStatus('error');
+        }
       }
     },
     [group.id, onSessionExpired],
@@ -349,6 +401,26 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
   useEffect(() => {
     void loadLedger(true);
   }, [loadLedger]);
+
+  // Live changes, tab visibility and network return all trigger a quiet refetch.
+  useEffect(() => {
+    if (liveTick === lastLiveTick.current) return;
+    lastLiveTick.current = liveTick;
+    void loadLedger(false);
+  }, [liveTick, loadLedger]);
+
+  // Warn when the expense open in the edit sheet is changed or deleted elsewhere.
+  useEffect(() => {
+    if (!liveEvent) return;
+    if (liveEvent.seq === handledLiveSeq.current) return;
+    handledLiveSeq.current = liveEvent.seq;
+    if (!editingId) return;
+    if (liveEvent.entity !== 'expense' || !liveEvent.expenseId) return;
+    if (liveEvent.expenseId !== editingId) return;
+    if (liveEvent.actorId && liveEvent.actorId === user.id) return;
+    if (liveEvent.action !== 'updated' && liveEvent.action !== 'deleted') return;
+    setEditConflict({ action: liveEvent.action, actorId: liveEvent.actorId ?? null });
+  }, [liveEvent, editingId, user.id]);
 
   function memberName(id: string): string {
     return group.members.find((member) => member.id === id)?.name ?? 'Member';
@@ -361,6 +433,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
   function resetForm() {
     setFormOpen(false);
     setEditingId(null);
+    setEditConflict(null);
     setDescription('');
     setAmountText('');
     setExpenseDate(todayAsInput());
@@ -380,6 +453,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
   function openAddForm() {
     setEditingId(null);
+    setEditConflict(null);
     setFieldErrors({});
     setFormError('');
     setActionError('');
@@ -394,6 +468,7 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
   function startEdit(expense: Expense) {
     setEditingId(expense.id);
+    setEditConflict(null);
     setDescription(expense.description);
     setAmountText(paiseToRupeeInput(expense.amountPaise));
     setExpenseDate(expense.expenseDate);
@@ -635,6 +710,142 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
     }
   }
 
+  function beginEditUpi() {
+    setUpiText(myUpiId ?? '');
+    setUpiError('');
+    setUpiMessage('');
+    setUpiEditing(true);
+  }
+
+  function cancelUpiEdit() {
+    setUpiEditing(false);
+    setUpiText('');
+    setUpiError('');
+  }
+
+  function upiErrorMessage(error: unknown): string {
+    if (error instanceof ApiError) {
+      if (error.status === 400 && error.fields?.upiId) return error.fields.upiId;
+      return error.message;
+    }
+    return 'Something went wrong. Try again.';
+  }
+
+  async function handleSaveUpi(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (upiSaving) return;
+    setUpiError('');
+    setUpiMessage('');
+    const value = upiText.trim();
+    if (value.length === 0) {
+      setUpiError('Enter a UPI ID like name@bank.');
+      return;
+    }
+    setUpiSaving(true);
+    try {
+      const saved = await updateMyUpi(value);
+      setMyUpiId(saved);
+      setUpiEditing(false);
+      setUpiText('');
+      setUpiMessage('UPI ID saved.');
+      await loadLedger(false);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setUpiError(upiErrorMessage(error));
+    } finally {
+      setUpiSaving(false);
+    }
+  }
+
+  async function handleRemoveUpi() {
+    if (upiSaving) return;
+    setUpiError('');
+    setUpiMessage('');
+    setUpiSaving(true);
+    try {
+      await updateMyUpi(null);
+      setMyUpiId(null);
+      setUpiEditing(false);
+      setUpiText('');
+      setUpiMessage('UPI ID removed.');
+      await loadLedger(false);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setUpiError(upiErrorMessage(error));
+    } finally {
+      setUpiSaving(false);
+    }
+  }
+
+  function openPay(transfer: Transfer) {
+    setPayLine({ fromUserId: transfer.fromUserId, toUserId: transfer.toUserId });
+    setPayCopyMessage('');
+  }
+
+  function closePay() {
+    setPayLine(null);
+    setPayCopyMessage('');
+  }
+
+  async function copyPayText(text: string, done: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setPayCopyMessage(done);
+    } catch {
+      setPayCopyMessage('Could not copy. Select the text and copy it.');
+    }
+  }
+
+  function openConfirm(transfer: Transfer) {
+    setConfirmLine({ fromUserId: transfer.fromUserId, toUserId: transfer.toUserId });
+    setConfirmError('');
+  }
+
+  function closeConfirm() {
+    if (confirming) return;
+    setConfirmLine(null);
+    setConfirmError('');
+  }
+
+  async function handleConfirmGotIt() {
+    if (confirming || !confirmLine) return;
+    const transfer = transfers.find(
+      (item) =>
+        item.fromUserId === confirmLine.fromUserId && item.toUserId === confirmLine.toUserId,
+    );
+    if (!transfer) {
+      setConfirmError('This payment is not pending any more. The list has been refreshed.');
+      return;
+    }
+    setConfirming(true);
+    setConfirmError('');
+    try {
+      await confirmSettlement(group.id, {
+        fromUserId: transfer.fromUserId,
+        amountPaise: transfer.amountPaise,
+      });
+      setConfirmLine(null);
+      await loadLedger(false);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setConfirmError(
+        error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
+      );
+      await loadLedger(false);
+    } finally {
+      setConfirming(false);
+    }
+  }
+
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const current = TABS.findIndex((item) => item.id === tab);
     let nextIndex = current;
@@ -651,6 +862,26 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
 
   const hasExpenses = expenses.length > 0;
   const hasTwoMembers = group.members.length >= 2;
+  const payTransfer = payLine
+    ? (transfers.find(
+        (item) =>
+          item.fromUserId === payLine.fromUserId && item.toUserId === payLine.toUserId,
+      ) ?? null)
+    : null;
+  const confirmTransfer = confirmLine
+    ? (transfers.find(
+        (item) =>
+          item.fromUserId === confirmLine.fromUserId &&
+          item.toUserId === confirmLine.toUserId,
+      ) ?? null)
+    : null;
+  const conflictActorName =
+    editConflict?.actorId && group.members.some((member) => member.id === editConflict.actorId)
+      ? memberName(editConflict.actorId)
+      : 'Another member';
+  const payUpiId = payTransfer?.toUpiId ?? null;
+  const payToName = payTransfer ? memberName(payTransfer.toUserId) : '';
+  const confirmFromName = confirmTransfer ? memberName(confirmTransfer.fromUserId) : '';
   const checkedMembers = group.members.filter((member) => participantIds.includes(member.id));
   const activeTabIndex = TABS.findIndex((item) => item.id === tab);
 
@@ -1132,15 +1363,39 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
                           </span>
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        className="text-button receipt-use"
-                        onClick={() => prefillPayment(transfer)}
-                        disabled={!hasTwoMembers || recordingPayment || saving}
-                        aria-label={`Use payment from ${memberName(transfer.fromUserId)} to ${memberName(transfer.toUserId)}`}
-                      >
-                        Use this payment
-                      </button>
+                      <div className="receipt-actions">
+                        {transfer.toUserId !== user.id && (
+                          <button
+                            type="button"
+                            className="button-primary button-small receipt-pay"
+                            onClick={() => openPay(transfer)}
+                            disabled={saving || confirming || recordingPayment}
+                            aria-label={`Pay ${memberName(transfer.toUserId)} ${formatPaise(transfer.amountPaise)}`}
+                          >
+                            Pay
+                          </button>
+                        )}
+                        {transfer.toUserId === user.id && (
+                          <button
+                            type="button"
+                            className="button-primary button-small receipt-got"
+                            onClick={() => openConfirm(transfer)}
+                            disabled={saving || confirming || recordingPayment}
+                            aria-label={`Got it from ${memberName(transfer.fromUserId)} for ${formatPaise(transfer.amountPaise)}`}
+                          >
+                            Got it
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="text-button receipt-use"
+                          onClick={() => prefillPayment(transfer)}
+                          disabled={!hasTwoMembers || recordingPayment || saving}
+                          aria-label={`Use payment from ${memberName(transfer.fromUserId)} to ${memberName(transfer.toUserId)}`}
+                        >
+                          Use this payment
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -1307,6 +1562,115 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
               })}
             </ul>
           </section>
+          <section className="tab-section panel-card" aria-labelledby="your-upi-title">
+            <div className="section-head">
+              <h2 id="your-upi-title" className="section-title">
+                Your UPI ID
+              </h2>
+            </div>
+            {!upiEditing ? (
+              myUpiId ? (
+                <>
+                  <p className="upi-current">
+                    <span className="upi-current-label">UPI ID</span>
+                    <span className="upi-value">{myUpiId}</span>
+                  </p>
+                  <div className="upi-actions">
+                    <button
+                      type="button"
+                      className="button-secondary button-small"
+                      onClick={beginEditUpi}
+                      disabled={upiSaving}
+                    >
+                      Edit UPI ID
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button text-danger"
+                      onClick={() => void handleRemoveUpi()}
+                      disabled={upiSaving}
+                    >
+                      {upiSaving ? 'Removing…' : 'Remove UPI ID'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="empty-note">
+                    No UPI ID added yet. Add one so people in your groups can pay you with a QR
+                    code.
+                  </p>
+                  <div className="upi-actions">
+                    <button
+                      type="button"
+                      className="button-primary button-small"
+                      onClick={beginEditUpi}
+                      disabled={upiSaving}
+                    >
+                      Add UPI ID
+                    </button>
+                  </div>
+                </>
+              )
+            ) : (
+              <form className="upi-form" onSubmit={handleSaveUpi} noValidate>
+                <div className="field">
+                  <label htmlFor="upi-id">Your UPI ID</label>
+                  <input
+                    id="upi-id"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="name@bank"
+                    value={upiText}
+                    onChange={(event) => setUpiText(event.target.value)}
+                    aria-invalid={Boolean(upiError)}
+                    aria-describedby={upiError ? 'upi-id-error' : 'upi-id-hint'}
+                  />
+                  {upiError ? (
+                    <p id="upi-id-error" className="field-error">
+                      {upiError}
+                    </p>
+                  ) : (
+                    <p id="upi-id-hint" className="field-hint">
+                      Like name@bank. People who share a group with you can see it on settle-up
+                      lines.
+                    </p>
+                  )}
+                </div>
+                <div className="form-actions">
+                  <button
+                    type="submit"
+                    className="button-primary button-small"
+                    disabled={upiSaving}
+                    aria-busy={upiSaving || undefined}
+                  >
+                    {upiSaving && <ButtonProgress />}
+                    <span className="button-label">
+                      {upiSaving ? 'Saving…' : 'Save UPI ID'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary button-small"
+                    onClick={cancelUpiEdit}
+                    disabled={upiSaving}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+            {!upiEditing && upiError && (
+              <p className="field-error upi-message" role="alert">
+                {upiError}
+              </p>
+            )}
+            {upiMessage && (
+              <p className="field-hint upi-message" role="status">
+                {upiMessage}
+              </p>
+            )}
+          </section>
           {inviteSection}
         </div>
       )}
@@ -1346,7 +1710,15 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
         initialFocusId="expense-description"
         fallbackFocusId="add-expense-button"
       >
-        <form className="sheet-form" onSubmit={handleSubmit} noValidate>
+                <form className="sheet-form" onSubmit={handleSubmit} noValidate>
+          {editConflict && (
+            <p className="conflict-warning" role="alert">
+              {editConflict.action === 'deleted'
+                ? `${conflictActorName} deleted this expense while you were editing. Close this form to see the latest list.`
+                : `${conflictActorName} changed this expense while you were editing. Saving will replace their changes. Close the form to see the latest.`}
+            </p>
+          )}
+
           <div className="field">
             <label htmlFor="expense-description">Description</label>
             <input
@@ -1591,6 +1963,143 @@ export function ExpensesPanel({ user, group, onSessionExpired, inviteSection }: 
             </button>
           </div>
         </form>
+      </Sheet>
+
+      <Sheet
+        open={payLine !== null}
+        titleId="pay-sheet-title"
+        title={payTransfer ? `Pay ${payToName}` : 'Pay'}
+        onClose={closePay}
+      >
+        {payTransfer ? (
+          <div className="pay-sheet">
+            <div className="pay-head">
+              <FaceAvatar color={colorFor(payTransfer.toUserId)} size="md" />
+              <div className="pay-who">
+                <p className="pay-name">
+                  {payToName}
+                  {payTransfer.toUserId === user.id ? ' (you)' : ''}
+                </p>
+                <p className="pay-amount money">{formatPaise(payTransfer.amountPaise)}</p>
+              </div>
+            </div>
+            {payUpiId ? (
+              <>
+                <div className="pay-upi-block">
+                  <p className="pay-upi-label">UPI ID</p>
+                  <p className="pay-upi-id">{payUpiId}</p>
+                </div>
+                <div className="pay-actions">
+                  <button
+                    type="button"
+                    className="button-secondary button-small"
+                    onClick={() => void copyPayText(payUpiId, 'UPI ID copied.')}
+                  >
+                    Copy UPI ID
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary button-small"
+                    onClick={() =>
+                      void copyPayText(
+                        paiseToRupeeInput(payTransfer.amountPaise),
+                        'Amount copied.',
+                      )
+                    }
+                  >
+                    Copy amount
+                  </button>
+                </div>
+                {payCopyMessage && (
+                  <p className="field-hint pay-copy-status" role="status">
+                    {payCopyMessage}
+                  </p>
+                )}
+                <div className="pay-qr-card">
+                  <QrCode
+                    value={buildUpiUri({
+                      upiId: payUpiId,
+                      name: payToName,
+                      amountPaise: payTransfer.amountPaise,
+                    })}
+                    label={`QR code to pay ${payToName} ${formatPaise(payTransfer.amountPaise)}`}
+                  />
+                </div>
+                <p className="field-hint pay-hint">
+                  Scan this QR code in a UPI app. It fills in the UPI ID and amount.
+                </p>
+              </>
+            ) : (
+              <p className="empty-note pay-missing">
+                {payToName} has not added a UPI ID yet. Ask them to add one in the Members
+                tab, or use Record payment for cash or a bank transfer.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="empty-note" role="status">
+            This line is not in the settle-up list any more. Balances may have changed.
+          </p>
+        )}
+      </Sheet>
+
+      <Sheet
+        open={confirmLine !== null}
+        titleId="confirm-got-title"
+        title="Confirm you got the money"
+        onClose={closeConfirm}
+        closeDisabled={confirming}
+      >
+        {confirmTransfer ? (
+          <div className="confirm-sheet">
+            <p className="confirm-lead">
+              <strong>{confirmFromName}</strong> owes you{' '}
+              <strong className="money">{formatPaise(confirmTransfer.amountPaise)}</strong>.
+            </p>
+            <p className="field-hint">
+              Only confirm after you see the money in your account. This records the payment
+              for everyone in the group.
+            </p>
+            {confirmError && (
+              <p className="form-error" role="alert">
+                {confirmError}
+              </p>
+            )}
+            <div className="form-actions sheet-actions">
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => void handleConfirmGotIt()}
+                disabled={confirming}
+                aria-busy={confirming || undefined}
+              >
+                {confirming && <ButtonProgress />}
+                <span className="button-label">
+                  {confirming ? 'Recording…' : 'Yes, I got it'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={closeConfirm}
+                disabled={confirming}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="confirm-sheet">
+            {confirmError && (
+              <p className="form-error" role="alert">
+                {confirmError}
+              </p>
+            )}
+            <p className="empty-note" role="status">
+              This payment is not pending any more. The list has been refreshed.
+            </p>
+          </div>
+        )}
       </Sheet>
     </>
   );

@@ -8,6 +8,7 @@ import {
 } from '../groups/access.js';
 import type { GroupsRepository } from '../groups/repository.js';
 import { isUuid } from '../ids.js';
+import type { LiveHub } from '../live/hub.js';
 import type { FieldErrors } from '../validation.js';
 import type { ExpensesRepository } from './repository.js';
 import { splitByPercent, splitEqually, splitExact, type SplitShare } from './split.js';
@@ -17,6 +18,7 @@ export interface ExpensesRouterOptions {
   repository: ExpensesRepository;
   groupsRepository: GroupsRepository;
   authRepository: AuthRepository;
+  live?: LiveHub;
 }
 
 function sendExpenseNotFound(res: Response): void {
@@ -59,7 +61,7 @@ function buildSplits(
 }
 
 export function createExpensesRouter(options: ExpensesRouterOptions) {
-  const { repository } = options;
+  const { repository, live } = options;
   const membership: MembershipOptions = {
     repository: options.groupsRepository,
     authRepository: options.authRepository,
@@ -101,6 +103,12 @@ export function createExpensesRouter(options: ExpensesRouterOptions) {
       createdBy: access.user.id,
       splits: splitResult.splits,
     });
+    live?.publish(access.group.id, {
+      entity: 'expense',
+      action: 'created',
+      expenseId: expense.id,
+      actorId: access.user.id,
+    });
     res.status(201).json({ expense });
   });
 
@@ -141,6 +149,12 @@ export function createExpensesRouter(options: ExpensesRouterOptions) {
       sendExpenseNotFound(res);
       return;
     }
+    live?.publish(access.group.id, {
+      entity: 'expense',
+      action: 'updated',
+      expenseId: expense.id,
+      actorId: access.user.id,
+    });
     res.status(200).json({ expense });
   });
 
@@ -159,6 +173,12 @@ export function createExpensesRouter(options: ExpensesRouterOptions) {
       sendExpenseNotFound(res);
       return;
     }
+    live?.publish(access.group.id, {
+      entity: 'expense',
+      action: 'deleted',
+      expenseId,
+      actorId: access.user.id,
+    });
     res.status(204).end();
   });
 

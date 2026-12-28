@@ -2,7 +2,7 @@
 
 Settled is a mobile-first web app for splitting group costs in Indian rupees and settling them fairly. The web app uses React, Vite, and TypeScript. The API uses Node.js, Express, and TypeScript. Data is stored in PostgreSQL.
 
-**Current status:** Version 1 is ready. It has all six build steps: accounts, groups and invite links, expenses with equal, exact, and percentage splits, settle-up suggestions, recorded payments, and payment history. The app is not deployed to a public URL yet. Follow [Deploy with Render and Neon](#deploy-with-render-and-neon-hosted-postgresql) to put it online with your own free accounts.
+**Current status:** Version 1 is ready. It has all six build steps: accounts, groups and invite links, expenses with equal, exact, and percentage splits, settle-up suggestions, recorded payments, and payment history. It also has live group updates and UPI QR settling (Step 7). The app is not deployed to a public URL yet. Follow [Deploy with Render and Neon](#deploy-with-render-and-neon-hosted-postgresql) to put it online with your own free accounts.
 
 ## Screenshots
 
@@ -222,9 +222,44 @@ Any host that runs Node.js 22.12 to 24 and gives you a PostgreSQL connection str
 - Set `DATABASE_URL`, `APP_ORIGIN`, and `TRUST_PROXY` the same way. Use the host's docs for `TRUST_PROXY`: a hop count of `1` when the app port is private behind one proxy, or the proxy IP address or range when it is fixed. Keep the app port private. Never trust every address.
 - Set `NODE_ENV=production`. Leave `PORT` to the host if the host sets one.
 
+## Check Step 7
+
+Step 7 adds live group updates and UPI QR settling. It adds migration `0002_upi_ids.sql`.
+
+Live updates:
+
+- Each open group page has one Server-Sent Events stream: `GET /api/groups/:groupId/events`. A missing session gets `401`. A signed-in person who is not in the group gets `404` with code `group_not_found`. Only current members can connect.
+- The stream carries small "something changed" signals, not data. The server sends one after a successful expense add, edit or delete, a recorded or confirmed payment, a new or revoked invite link, a new member joining, or a UPI ID change. The browser then refetches through the normal API.
+- Refetches are quiet. There is no skeleton flash, no scroll jump and no tab change. An open expense form, payment form or UPI form keeps its values and focus while it is being typed in.
+- If the expense open in the edit sheet is changed or deleted by another member, the sheet shows a warning. The typed values and focus stay as they are. Saving replaces their changes; closing the form shows the latest list.
+- The stream reconnects with backoff after a network error. The page also refetches when the tab becomes visible again or the network returns. The server sends a heartbeat comment every 25 seconds. Streams close when the user logs out, when the session expires, or when the server shuts down.
+- There is no timed database polling. Change signals live in the server process memory, so **live notifications work for one server instance only**. With several server instances, a browser connected to one instance does not get changes made on another instance. Use one instance, or add a shared message service, before scaling out.
+- Tests: `server/tests/live.test.ts` covers member-only access, each kind of change signal, isolation between groups, heartbeats, logout and session expiry. `client/src/__tests__/live.test.tsx` covers the hook, quiet refetch, edit warnings, tab wake, network return and reconnect backoff.
+
+UPI QR settling:
+
+- On the **Members** tab, a user can add, edit or remove their own UPI ID (`GET/PUT /api/me/upi`). The server trims it, lowercases it and checks the `name@bank` form. Bad values get `400` with code `validation_error`. An empty string is rejected; removing uses `{ "upiId": null }`.
+- A UPI ID is shown only to its owner and to people who share a group with them, on settle-up lines where they are the receiver. There is no route to read another person's UPI ID.
+- Each settle-up line has **Pay**. It opens a sheet with the receiver's name, the amount, their UPI ID, a QR code drawn inside the app, and **Copy UPI ID** and **Copy amount** buttons. If the receiver has no UPI ID, the sheet says so and shows no QR code. The QR code holds the standard `upi://pay?...` payment text, but the app never opens a UPI app link itself. There is no payment gateway or test mode.
+- Only the receiver sees **Got it** on a line owed to them. It asks for confirmation, then calls `POST /api/groups/:groupId/settle-up/confirm`. The server uses the signed-in user as the receiver, recomputes the current settle-up line inside a transaction with a group row lock, and records the payment only when that line is still owed to them for the same amount. A wrong amount gets `409` with code `settlement_amount_changed`. A line that is already recorded or has changed gets `409` with code `settlement_not_pending`. Two confirmations at the same time record one payment.
+- There is no **I've paid** button and there are no pending payments. Manual **Record payment** stays for cash and part payments.
+- A payment confirmed with **Got it** is recorded like any other payment and updates both screens live. The app never describes a payment as bank-verified, and the API has no verified flag.
+- Tests: `server/tests/upi.test.ts`, `server/tests/settlement-confirm.test.ts` and `client/src/__tests__/upi.test.tsx` cover permissions, validation, privacy, balances, part payments, duplicates, concurrent confirmations, only-receiver access, the QR content (decoded with jsQR), copy buttons and wording. `npm test` runs 102 server tests (13 files) and 26 client tests (3 files).
+- The migration was checked on a database that already had data: applied `0001`, inserted a user, then applied `0002`. The existing user stayed, `upi_id` was `NULL`, a valid UPI ID saved, and a bad value was rejected by the database check.
+
+With `npm run dev` running, check with two private windows or two browsers:
+
+1. Sign in as two members who share a group with an expense. Open the same group page in both windows.
+2. In the first window, open **Members**, add a UPI ID and save. The second window should get the change without a reload.
+3. In the second window, open **Settle up** and click **Pay** on a line owed to the first user. Check the name, amount, UPI ID, QR code and copy buttons. If the receiver has no UPI ID, the sheet says so.
+4. In the receiver's window, open **Settle up** and click **Got it** on the line. Confirm. Both windows should show the updated balances, the payment in history, and **All settled up.** if nothing is left.
+5. In one window, open **Edit** on an expense and start typing. In the other window, edit and save the same expense. The first window should show the warning and keep the typed value and focus.
+6. In one window, add an expense. The other window should update quietly with no loading flash and without changing tabs.
+7. Turn the network off in one window, add an expense from the other, then turn the network back on. The offline window should reconnect and refetch.
+
 ## Check Step 6
 
-Step 6 makes the app easy to use on a phone and on a desktop, adds clear empty, loading, and error states, and checks accessibility. These changes are in the browser UI and CSS. `npm test` still runs 88 server tests in total (10 test files).
+Step 6 makes the app easy to use on a phone and on a desktop, adds clear empty, loading, and error states, and checks accessibility. These changes are in the browser UI and CSS. `npm test` runs 102 server tests (13 test files) and 26 client tests (3 test files).
 
 Layout:
 
@@ -270,7 +305,7 @@ With `npm run dev` running:
 
 Step 5 adds a simplified settle-up list, recorded payments, and payment history. Balances now include payments: `net = paid - owed + payments sent - payments received`.
 
-- `npm test` runs 88 server tests in total. Step 5 adds:
+- Step 5 adds these server tests:
   - 5 settle-up tests: no transfers when all balances are zero; largest debtor pays largest creditor; several people settled in a few payments; ties by join order; every balance clears with at most one payment fewer than the number of people.
   - 8 payment tests: sign-in required; empty settle-up list; recording payments updates balances and shortens the settle-up list; payments stay when expenses change later; any amount between two members allowed; input checks save nothing; non-members get 404 and cannot record; Origin check on recording a payment.
 - With `npm run dev` running, open a group with expenses and at least two members:
@@ -293,7 +328,7 @@ Settle-up and payment rules:
 
 Step 4 adds two more split methods to the expense form: exact amounts and percentages. The API accepts them through `splitMethod` and `splits`.
 
-- `npm test` runs 88 server tests in total. Step 4 adds:
+- Step 4 adds these server tests:
   - 5 expense tests: exact split whose shares add up to the total; bad exact splits rejected; percentage split where leftover paise go to the largest remainder; bad percentages rejected; changing the split method while editing.
   - 6 split tests: exact shares kept in join order; percentage floors with leftover paise to the largest remainder (ties by join order); shares always add up to the total for many amounts and percentages; bad percentages rejected.
 - With `npm run dev` running, open a group and try the **Split method** box:
@@ -309,7 +344,7 @@ Split rules:
 
 ## Check Step 3
 
-- `npm test` runs 88 server tests in total. Step 3 adds:
+- Step 3 adds these server tests:
   - 11 expense tests from Step 3: add, edit, and delete an expense; date field; payer choice, including a payer outside the split; participant choice; equal split shares that add up to the total; balances in paise; input checks; unknown expense gets 404; non-members cannot read or change expenses or balances and get 404; Origin check on expense changes.
   - 3 transaction tests: work is committed or rolled back on one connection; an expense and its splits save in one transaction; a failed split insert rolls back the expense.
 
@@ -340,7 +375,7 @@ Expense and money rules:
 
 ## Check Step 2
 
-- `npm test` runs 64 server tests in total. Step 2 adds:
+- Step 2 adds these server tests:
   - 13 group and invite tests: create and list groups, group name checks, reusable links, several members joining with one link, any member can see and revoke active links, expired and revoked links rejected, non-member access gets 404, invite preview needs sign-in and shows only the group name, Origin check on group changes.
   - 4 trust proxy tests: spoofed `X-Forwarded-For` is ignored when no proxy is trusted, the address added by the trusted loopback proxy is used, an unlisted proxy is not trusted, and a hop count works.
 
@@ -416,8 +451,9 @@ Account rules:
 ```text
 client/                         React + Vite web app
   src/                          App code and styles
-  src/components/               App header, group cards, expenses panel
+  src/components/               App header, group cards, expenses panel, QR code
   src/pages/                    Sign-up, login, groups, group, join screens
+  src/live.ts                   Server-Sent Events hook for one group stream
   src/money.ts                  Rupee text to paise and back, integer maths only
 docs/screenshots/               Screenshots used in this README
 render.yaml                     Render Blueprint for deployment
@@ -428,6 +464,8 @@ server/                         Express API
   src/config.ts                 Environment validation (APP_ORIGIN, TRUST_PROXY)
   src/auth/                     Accounts, sessions, validation, Origin check
   src/groups/                   Groups, invite links, validation, membership guard
+  src/live/                     In-memory live hub and Server-Sent Events route
+  src/upi/                      UPI ID validation and own-UPI routes
   src/expenses/                 Expenses, splits, validation, balances, payments
   src/settlements/              Settle-up list, payment validation and routes
   src/db/pool.ts                PostgreSQL connection pool
@@ -441,6 +479,7 @@ server/                         Express API
 - `expenses.expense_date` is the calendar date the expense was paid. `created_at` is the time the row was entered.
 - Invite links are reusable: one valid link can add more than one new member. A link is valid until it expires (or is revoked). The database stores only a hash of each link token. Step 2 uses the `groups`, `group_members`, and `group_invites` tables already created in Step 0.
 - Group members have equal rights. The app uses the `expenses`, `expense_splits`, and `settlements` tables from Step 0. Balances are calculated on read as paid minus owed plus payments sent minus payments received; no balance is stored.
+- Each user can store one optional UPI ID in `users.upi_id` (migration `0002_upi_ids.sql`). The column is nullable, so the migration is safe on existing rows. A check constraint keeps the stored value lowercase and in `name@bank` form. The API shows a UPI ID only to its owner and to people who share a group with them.
 - Expense shares are stored as integer paise. Each split row links to its expense and to a group member, so a split cannot point to a person outside the group. Deleting an expense deletes its splits.
 - Database constraints check positive amounts, the per-expense cap of 1,000,000,000 paise (₹1 crore), valid split methods, distinct payment parties, and that people on an expense or payment belong to the group.
 

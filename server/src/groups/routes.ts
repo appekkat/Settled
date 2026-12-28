@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { requireUser } from '../auth/current-user.js';
 import type { AuthRepository } from '../auth/repository.js';
 import { isUuid } from '../ids.js';
+import type { LiveHub } from '../live/hub.js';
 import { createRandomToken, sha256Hex } from '../tokens.js';
 import { param, requireGroupMembership, sendValidationError } from './access.js';
 import { INVITE_TTL_MS, type GroupsRepository } from './repository.js';
@@ -10,6 +11,7 @@ import { validateGroupName } from './validation.js';
 export interface GroupsRouterOptions {
   repository: GroupsRepository;
   authRepository: AuthRepository;
+  live?: LiveHub;
 }
 
 function sendInviteInvalid(res: Response): void {
@@ -30,7 +32,7 @@ function validInviteToken(req: Request): string {
 }
 
 export function createGroupsRouter(options: GroupsRouterOptions) {
-  const { repository } = options;
+  const { repository, live } = options;
   const router = Router();
 
   router.get('/', async (req: Request, res: Response) => {
@@ -84,6 +86,11 @@ export function createGroupsRouter(options: GroupsRouterOptions) {
       tokenHash: sha256Hex(token),
       expiresAt: new Date(Date.now() + INVITE_TTL_MS),
     });
+    live?.publish(access.group.id, {
+      entity: 'invite',
+      action: 'created',
+      actorId: access.user.id,
+    });
 
     res.status(201).json({
       invite: {
@@ -111,6 +118,11 @@ export function createGroupsRouter(options: GroupsRouterOptions) {
       sendInviteNotFound(res);
       return;
     }
+    live?.publish(access.group.id, {
+      entity: 'invite',
+      action: 'revoked',
+      actorId: access.user.id,
+    });
 
     res.status(204).end();
   });
@@ -119,7 +131,7 @@ export function createGroupsRouter(options: GroupsRouterOptions) {
 }
 
 export function createInvitesRouter(options: GroupsRouterOptions) {
-  const { repository } = options;
+  const { repository, live } = options;
   const router = Router();
 
   router.get('/:token', async (req: Request, res: Response) => {
@@ -150,6 +162,13 @@ export function createInvitesRouter(options: GroupsRouterOptions) {
       return;
     }
 
+    if (accepted.added) {
+      live?.publish(accepted.group.id, {
+        entity: 'member',
+        action: 'created',
+        actorId: user.id,
+      });
+    }
     res.status(200).json({ group: accepted.group, added: accepted.added });
   });
 

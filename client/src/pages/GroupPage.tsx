@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
   createInvite,
@@ -8,11 +8,13 @@ import {
   type ActiveInvite,
   type CreatedInvite,
   type GroupDetails,
+  type LiveChangeEvent,
   type User,
 } from '../api';
 import { AppHeader } from '../components/AppHeader';
 import { ExpensesPanel } from '../components/ExpensesPanel';
 import { ButtonProgress, SkeletonRows } from '../components/ui';
+import { useGroupLive } from '../live';
 import { Link } from '../router';
 
 interface GroupPageProps {
@@ -54,41 +56,76 @@ export function GroupPage({
   const [revokingId, setRevokingId] = useState('');
   const [copyMessage, setCopyMessage] = useState('');
 
-  const load = useCallback(() => {
-    let cancelled = false;
-    setStatus('loading');
-    setLoadError('');
-    Promise.all([fetchGroup(groupId), fetchActiveInvites(groupId)]).then(
-      ([groupData, inviteList]) => {
-        if (cancelled) return;
-        setGroup(groupData);
-        setInvites(inviteList);
-        setStatus('ready');
-      },
-      (error: unknown) => {
-        if (cancelled) return;
-        if (error instanceof ApiError) {
-          if (error.status === 401) {
-            onSessionExpired();
-            return;
-          }
-          if (error.status === 404) {
-            setStatus('not-found');
-            return;
-          }
-          setLoadError(error.message);
-        } else {
-          setLoadError('Something went wrong. Try again.');
-        }
-        setStatus('error');
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId, onSessionExpired]);
+  const loadSeq = useRef(0);
+  const liveSeq = useRef(0);
+  const [liveTick, setLiveTick] = useState(0);
+  const [liveEvent, setLiveEvent] = useState<
+    (LiveChangeEvent & { seq: number }) | null
+  >(null);
 
-  useEffect(() => load(), [load]);
+  /** showLoading is false for quiet live refreshes: no skeleton and no error flash. */
+  const load = useCallback(
+    (showLoading: boolean) => {
+      const seq = ++loadSeq.current;
+      if (showLoading) {
+        setStatus('loading');
+        setLoadError('');
+      }
+      Promise.all([fetchGroup(groupId), fetchActiveInvites(groupId)]).then(
+        ([groupData, inviteList]) => {
+          if (seq !== loadSeq.current) return;
+          setGroup(groupData);
+          setInvites(inviteList);
+          setStatus('ready');
+        },
+        (error: unknown) => {
+          if (seq !== loadSeq.current) return;
+          if (error instanceof ApiError) {
+            if (error.status === 401) {
+              onSessionExpired();
+              return;
+            }
+            if (error.status === 404) {
+              if (showLoading) setStatus('not-found');
+              return;
+            }
+            if (showLoading) setLoadError(error.message);
+          } else if (showLoading) {
+            setLoadError('Something went wrong. Try again.');
+          }
+          if (showLoading) setStatus('error');
+        },
+      );
+    },
+    [groupId, onSessionExpired],
+  );
+
+  useEffect(() => {
+    load(true);
+  }, [load]);
+
+  const handleLiveChange = useCallback(
+    (event: LiveChangeEvent) => {
+      liveSeq.current += 1;
+      setLiveEvent({ ...event, seq: liveSeq.current });
+      setLiveTick((tick) => tick + 1);
+      load(false);
+    },
+    [load],
+  );
+
+  const handleLiveRefresh = useCallback(() => {
+    setLiveTick((tick) => tick + 1);
+    load(false);
+  }, [load]);
+
+  useGroupLive({
+    groupId,
+    enabled: status === 'loading' || status === 'ready',
+    onChange: handleLiveChange,
+    onRefresh: handleLiveRefresh,
+    onSessionExpired,
+  });
 
   async function handleCreateInvite() {
     if (creating) return;
@@ -205,7 +242,7 @@ export function GroupPage({
         <p className="form-error" role="alert">
           {loadError || 'Something went wrong. Try again.'}
         </p>
-        <button type="button" className="button-primary error-retry" onClick={() => load()}>
+        <button type="button" className="button-primary error-retry" onClick={() => load(true)}>
           Try again
         </button>
       </section>,
@@ -308,6 +345,8 @@ export function GroupPage({
       group={group}
       onSessionExpired={onSessionExpired}
       inviteSection={inviteSection}
+      liveTick={liveTick}
+      liveEvent={liveEvent}
     />,
   );
 }

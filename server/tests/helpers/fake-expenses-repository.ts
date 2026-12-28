@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  ConfirmSettlementInput,
+  ConfirmSettlementResult,
   CreateExpenseInput,
   CreatePaymentInput,
   Expense,
@@ -9,6 +11,7 @@ import type {
   Payment,
   UpdateExpenseInput,
 } from '../../src/expenses/repository.js';
+import { simplifyDebts } from '../../src/settlements/settle-up.js';
 import type { FakeGroupsRepository } from './fake-groups-repository.js';
 
 interface ExpenseRecord {
@@ -85,6 +88,55 @@ export class FakeExpensesRepository implements ExpensesRepository {
   }
 
   async getGroupBalances(groupId: string): Promise<MemberBalance[]> {
+    return this.balancesSync(groupId);
+  }
+
+  async listPaymentsForGroup(groupId: string): Promise<Payment[]> {
+    return this.listPaymentsSync(groupId);
+  }
+
+  async createPayment(input: CreatePaymentInput): Promise<Payment> {
+    return this.addPaymentSync(input);
+  }
+
+  async confirmSettlement(input: ConfirmSettlementInput): Promise<ConfirmSettlementResult> {
+    // All work is synchronous, with no await between the check and the insert.
+    // Two confirmations in the same tick therefore cannot both pass the check.
+    const balances = this.balancesSync(input.groupId);
+    const transfer = simplifyDebts(balances).find(
+      (item) => item.fromUserId === input.fromUserId && item.toUserId === input.toUserId,
+    );
+    if (!transfer) {
+      return { ok: false, reason: 'not_pending', currentAmountPaise: null };
+    }
+    if (transfer.amountPaise !== input.amountPaise) {
+      return {
+        ok: false,
+        reason: 'amount_changed',
+        currentAmountPaise: transfer.amountPaise,
+      };
+    }
+    const payment = this.addPaymentSync({
+      groupId: input.groupId,
+      fromUserId: input.fromUserId,
+      toUserId: input.toUserId,
+      amountPaise: input.amountPaise,
+      recordedBy: input.recordedBy,
+    });
+    return { ok: true, payment };
+  }
+
+  /** Test helper: total number of stored payments. */
+  countPayments(): number {
+    return this.payments.length;
+  }
+
+  /** Test helper: total number of stored expenses. */
+  countExpenses(): number {
+    return this.expenses.size;
+  }
+
+  private balancesSync(groupId: string): MemberBalance[] {
     const net = new Map<string, number>();
     for (const userId of this.groups.memberIds(groupId)) net.set(userId, 0);
 
@@ -105,7 +157,7 @@ export class FakeExpensesRepository implements ExpensesRepository {
     return [...net.entries()].map(([userId, netPaise]) => ({ userId, netPaise }));
   }
 
-  async listPaymentsForGroup(groupId: string): Promise<Payment[]> {
+  private listPaymentsSync(groupId: string): Payment[] {
     return this.payments
       .map((payment, index) => ({ payment, index }))
       .filter(({ payment }) => payment.groupId === groupId)
@@ -116,7 +168,7 @@ export class FakeExpensesRepository implements ExpensesRepository {
       .map(({ payment }) => ({ ...payment }));
   }
 
-  async createPayment(input: CreatePaymentInput): Promise<Payment> {
+  private addPaymentSync(input: CreatePaymentInput): Payment {
     const payment: Payment = {
       id: randomUUID(),
       groupId: input.groupId,
@@ -128,16 +180,6 @@ export class FakeExpensesRepository implements ExpensesRepository {
     };
     this.payments.push(payment);
     return { ...payment };
-  }
-
-  /** Test helper: total number of stored payments. */
-  countPayments(): number {
-    return this.payments.length;
-  }
-
-  /** Test helper: total number of stored expenses. */
-  countExpenses(): number {
-    return this.expenses.size;
   }
 
   private copy(record: ExpenseRecord): Expense {

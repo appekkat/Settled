@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import type { LiveHub } from '../live/hub.js';
 import type { FieldErrors } from '../validation.js';
 import { findSessionUser } from './current-user.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -35,6 +36,8 @@ export interface AuthOptions {
   /** Set to true in production so the cookie is sent over HTTPS only. */
   cookieSecure?: boolean;
   rateLimits?: Partial<AuthRateLimits>;
+  /** Used to close open live streams when the session logs out. */
+  live?: LiveHub;
 }
 
 export const DEFAULT_RATE_LIMITS: AuthRateLimits = {
@@ -97,7 +100,12 @@ async function startSession(
   setSessionCookie(res, token, cookieSecure);
 }
 
-export function createAuthRouter({ repository, cookieSecure = false, rateLimits }: AuthOptions) {
+export function createAuthRouter({
+  repository,
+  cookieSecure = false,
+  rateLimits,
+  live,
+}: AuthOptions) {
   const limits = { ...DEFAULT_RATE_LIMITS, ...rateLimits };
   const signupLimiter = createLimiter(limits.signup);
   const loginLimiter = createLimiter(limits.login);
@@ -171,7 +179,9 @@ export function createAuthRouter({ repository, cookieSecure = false, rateLimits 
   router.post('/logout', async (req: Request, res: Response) => {
     const token = readCookie(req, SESSION_COOKIE_NAME);
     if (token) {
-      await repository.deleteSession(hashSessionToken(token));
+      const tokenHash = hashSessionToken(token);
+      await repository.deleteSession(tokenHash);
+      live?.closeSession(tokenHash);
     }
     clearSessionCookie(res, cookieSecure);
     res.status(204).end();

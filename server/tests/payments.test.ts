@@ -152,8 +152,8 @@ describe('Settle-up and payments', () => {
     const before = await get(`/api/groups/${group.id}/settle-up`, ben.cookie);
     expect(before.status).toBe(200);
     expect(before.body.transfers).toEqual([
-      { fromUserId: ben.user.id, toUserId: asha.user.id, amountPaise: 3000 },
-      { fromUserId: chitra.user.id, toUserId: asha.user.id, amountPaise: 3000 },
+      { fromUserId: ben.user.id, toUserId: asha.user.id, amountPaise: 3000, toUpiId: null },
+      { fromUserId: chitra.user.id, toUserId: asha.user.id, amountPaise: 3000, toUpiId: null },
     ]);
 
     // Ben records his own payment.
@@ -181,7 +181,7 @@ describe('Settle-up and payments', () => {
     ]);
     const settleOne = await get(`/api/groups/${group.id}/settle-up`, asha.cookie);
     expect(settleOne.body.transfers).toEqual([
-      { fromUserId: chitra.user.id, toUserId: asha.user.id, amountPaise: 3000 },
+      { fromUserId: chitra.user.id, toUserId: asha.user.id, amountPaise: 3000, toUpiId: null },
     ]);
 
     // Asha records a payment that Chitra made to her.
@@ -254,7 +254,7 @@ describe('Settle-up and payments', () => {
 
     const settle = await get(`/api/groups/${group.id}/settle-up`, asha.cookie);
     expect(settle.body.transfers).toEqual([
-      { fromUserId: asha.user.id, toUserId: ben.user.id, amountPaise: 3000 },
+      { fromUserId: asha.user.id, toUserId: ben.user.id, amountPaise: 3000, toUpiId: null },
     ]);
 
     const history = await get(`/api/groups/${group.id}/payments`, asha.cookie);
@@ -281,7 +281,7 @@ describe('Settle-up and payments', () => {
 
     const settle = await get(`/api/groups/${group.id}/settle-up`, asha.cookie);
     expect(settle.body.transfers).toEqual([
-      { fromUserId: ben.user.id, toUserId: asha.user.id, amountPaise: 12345 },
+      { fromUserId: ben.user.id, toUserId: asha.user.id, amountPaise: 12345, toUpiId: null },
     ]);
   });
 

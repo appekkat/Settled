@@ -306,6 +306,23 @@ export interface Transfer {
   fromUserId: string;
   toUserId: string;
   amountPaise: number;
+  /** The receiver's UPI ID, shown only to groups they share. Null when not set. */
+  toUpiId: string | null;
+}
+
+export interface SettlementConfirmInput {
+  fromUserId: string;
+  amountPaise: number;
+}
+
+export interface LiveChangeEvent {
+  groupId: string;
+  entity: 'expense' | 'payment' | 'member' | 'invite' | 'upi';
+  action: 'created' | 'updated' | 'deleted' | 'accepted' | 'revoked';
+  expenseId?: string;
+  paymentId?: string;
+  actorId?: string;
+  at?: string;
 }
 
 export interface Payment {
@@ -344,4 +361,31 @@ export async function recordPayment(groupId: string, input: PaymentInput): Promi
     { method: 'POST', body: input },
   );
   return data.payment;
+}
+
+/** The receiver confirms a settle-up line. The server checks the line is current. */
+export async function confirmSettlement(
+  groupId: string,
+  input: SettlementConfirmInput,
+): Promise<Payment> {
+  const data = await apiRequest<{ payment: Payment }>(
+    `/api/groups/${encodeURIComponent(groupId)}/settle-up/confirm`,
+    { method: 'POST', body: input },
+  );
+  return data.payment;
+}
+
+/** The signed-in user's own UPI ID, or null when it is not set. */
+export async function fetchMyUpi(signal?: AbortSignal): Promise<string | null> {
+  const data = await apiRequest<{ upiId: string | null }>('/api/me/upi', { signal });
+  return data.upiId;
+}
+
+/** Saves or (with null) removes the signed-in user's own UPI ID. */
+export async function updateMyUpi(upiId: string | null): Promise<string | null> {
+  const data = await apiRequest<{ upiId: string | null }>('/api/me/upi', {
+    method: 'PUT',
+    body: { upiId },
+  });
+  return data.upiId;
 }

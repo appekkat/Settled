@@ -42,6 +42,9 @@ const api = vi.hoisted(() => ({
   fetchSettleUp: vi.fn(),
   fetchPayments: vi.fn(),
   recordPayment: vi.fn(),
+  confirmSettlement: vi.fn(),
+  fetchMyUpi: vi.fn(),
+  updateMyUpi: vi.fn(),
 }));
 
 vi.mock('../api', async (importOriginal) => {
@@ -72,6 +75,7 @@ beforeEach(() => {
   ]);
   api.fetchSettleUp.mockResolvedValue([]);
   api.fetchPayments.mockResolvedValue([]);
+  api.fetchMyUpi.mockResolvedValue(null);
 });
 
 afterEach(() => {

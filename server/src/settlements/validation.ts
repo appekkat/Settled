@@ -64,3 +64,51 @@ export function validatePaymentInput(
 
   return { ok: true, value: { fromUserId, toUserId, amountPaise } };
 }
+
+export interface SettlementConfirmInput {
+  fromUserId: string;
+  amountPaise: number;
+}
+
+/**
+ * Checks the body of a receiver's "Got it" confirmation. The receiver is always
+ * the signed-in user, so the body has no receiver field. Any `toUserId` in the
+ * body is ignored.
+ */
+export function validateSettlementConfirm(
+  body: unknown,
+  memberIds: string[],
+  receiverId: string,
+): ValidationResult<SettlementConfirmInput> {
+  const fields: FieldErrors = {};
+  const source = isRecord(body) ? body : {};
+  const members = new Set(memberIds);
+
+  let fromUserId = '';
+  const rawFrom = source.fromUserId;
+  if (typeof rawFrom !== 'string' || !isUuid(rawFrom)) {
+    fields.fromUserId = 'Choose who paid.';
+  } else if (!members.has(rawFrom)) {
+    fields.fromUserId = 'The payer must be a member of this group.';
+  } else if (rawFrom === receiverId) {
+    fields.fromUserId = 'Choose another member.';
+  } else {
+    fromUserId = rawFrom;
+  }
+
+  let amountPaise = 0;
+  const rawAmount = source.amountPaise;
+  if (typeof rawAmount !== 'number' || !Number.isInteger(rawAmount)) {
+    fields.amountPaise = 'Enter an amount in whole paise.';
+  } else if (rawAmount <= 0) {
+    fields.amountPaise = 'Enter an amount greater than zero.';
+  } else if (rawAmount > MAX_AMOUNT_PAISE) {
+    fields.amountPaise = 'The amount must be ₹1,00,00,000 or less.';
+  } else {
+    amountPaise = rawAmount;
+  }
+
+  if (Object.keys(fields).length > 0) return { ok: false, fields };
+
+  return { ok: true, value: { fromUserId, amountPaise } };
+}

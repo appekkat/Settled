@@ -2,16 +2,19 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db/pool.js';
+import { LiveHub } from './live/hub.js';
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
 const clientDist = fileURLToPath(new URL('../../client/dist', import.meta.url));
+const live = new LiveHub();
 const app = createApp({
   db: pool,
   clientDist,
   allowedOrigins: config.allowedOrigins,
   trustProxy: config.trustProxy,
   auth: { cookieSecure: config.isProduction },
+  live,
 });
 
 const server = app.listen(config.port, '0.0.0.0', () => {
@@ -32,6 +35,8 @@ function shutdown(signal: NodeJS.Signals): void {
   shuttingDown = true;
   console.log(`${signal} received. Closing server.`);
 
+  // Long-lived live streams would keep server.close() waiting forever.
+  live.closeAll();
   server.close(() => {
     pool.end().then(
       () => process.exit(0),
